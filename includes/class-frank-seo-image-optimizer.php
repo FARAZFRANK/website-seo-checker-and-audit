@@ -20,10 +20,11 @@ class Frank_SEO_Image_Optimizer {
 	public function add_missing_alt_tags( $content ) {
 		$settings = get_option( 'frank_seo_settings', array() );
 		$enable_image_seo = isset( $settings['enableImageSEO'] ) ? (bool) $settings['enableImageSEO'] : true;
-		$check_alt = isset( $settings['checkAltTags'] ) ? (bool) $settings['checkAltTags'] : true;
 
-		// Only process if the setting is enabled and there is content
-		if ( ! $enable_image_seo || ! $check_alt || empty( $content ) || ! is_singular() ) {
+		// Injection is owned by "Automatic Image SEO". "Check alt tags" now only
+		// controls the audit issue, so turning the audit off no longer rewrites
+		// the visitor-facing markup.
+		if ( ! $enable_image_seo || empty( $content ) || ! is_singular() ) {
 			return $content;
 		}
 

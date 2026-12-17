@@ -23,9 +23,10 @@ import {
   Chip,
   Tabs,
   Tab,
-  Tooltip
+  Tooltip,
+  Checkbox,
+  FormGroup
 } from '@mui/material';
-import SettingsIcon from '@mui/icons-material/Settings';
 import SaveIcon from '@mui/icons-material/Save';
 import TuneIcon from '@mui/icons-material/Tune';
 import CodeIcon from '@mui/icons-material/Code';
@@ -50,6 +51,37 @@ import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { Link } from 'react-router-dom';
 import { getSettings, updateSettings, resetPlugin } from '../api';
 
+// Mirrors Frank_SEO_Bot_Blocker::known_bots(). Only these agents can be
+// written to robots.txt, so the list is duplicated rather than free text.
+const AI_BOT_GROUPS = [
+  {
+    label: 'Training crawlers',
+    bots: [
+      ['GPTBot', 'OpenAI training crawler'],
+      ['ClaudeBot', 'Anthropic crawler'],
+      ['anthropic-ai', 'Anthropic (legacy agent)'],
+      ['Google-Extended', 'Google AI training opt-out'],
+      ['CCBot', 'Common Crawl'],
+      ['Bytespider', 'ByteDance'],
+      ['Diffbot', 'Diffbot'],
+      ['Omgili', 'Omgili'],
+      ['Omgilibot', 'Omgili (bot)'],
+      ['ImagesiftBot', 'ImageSift'],
+      ['FacebookBot', 'Meta AI crawler'],
+      ['Amazonbot', 'Amazon'],
+      ['cohere-ai', 'Cohere'],
+    ],
+  },
+  {
+    label: 'Answer engines',
+    bots: [
+      ['ChatGPT-User', 'ChatGPT browsing on a user request'],
+      ['OAI-SearchBot', 'OpenAI search index'],
+      ['Claude-Web', 'Claude browsing (legacy)'],
+    ],
+  },
+];
+
 function Settings() {
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState({
@@ -66,7 +98,7 @@ function Settings() {
     schedule: "Monthly",
     checkMetaData: true,
     checkAltTags: true,
-    checkBrokenLinks: false,
+    checkBrokenLinks: true,
     excludeMenus: true,
     excludeFooters: true,
     excludeSidebars: true,
@@ -74,6 +106,14 @@ function Settings() {
     enableScanEmail: false,
     enableScheduledEmail: false,
     geminiApiKey: "",
+    hasGeminiApiKey: false,
+    hasAiProvider: false,
+    activeAiSummary: null,
+    aiTone: "Professional",
+    geminiUsage: { count: 0, date: "" },
+    geminiStatus: {},
+    geminiModel: "",
+    geminiBlockedModels: 0,
     localBusinessName: "",
     localBusinessType: "LocalBusiness",
     localBusinessAddress: "",
@@ -87,14 +127,23 @@ function Settings() {
     enableAdvancedSchema: true,
     ga4Id: "",
     gscVerification: "",
-    enableAiBotBlocker: true,
+    enableAiBotBlocker: false,
+    aiBlockedBots: [],
     enableAutoRedirects: true,
     enableBreadcrumbs: true,
   });
 
   const [showApiKey, setShowApiKey] = useState(false);
+  // The stored key never reaches the browser, so this field only ever holds a
+  // replacement the owner is typing.
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [clearGeminiKey, setClearGeminiKey] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [openToast, setOpenToast] = useState(false);
+  // A toast can be missed while scrolling a long form, so the card also keeps
+  // an inline record of the last successful save.
+  const [lastSavedAt, setLastSavedAt] = useState(null);
   const [toastMessage, setToastMessage] = useState('Configuration applied and saved successfully!');
   const [errorToast, setErrorToast] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -129,7 +178,14 @@ function Settings() {
             emailRecipients: apiSettings.emailRecipients !== undefined ? apiSettings.emailRecipients : prev.emailRecipients,
             enableScanEmail: apiSettings.enableScanEmail !== undefined ? !!apiSettings.enableScanEmail : prev.enableScanEmail,
             enableScheduledEmail: apiSettings.enableScheduledEmail !== undefined ? !!apiSettings.enableScheduledEmail : prev.enableScheduledEmail,
-            geminiApiKey: apiSettings.geminiApiKey !== undefined ? apiSettings.geminiApiKey : prev.geminiApiKey,
+            hasGeminiApiKey: !!apiSettings.hasGeminiApiKey,
+            hasAiProvider: !!apiSettings.hasAiProvider,
+            activeAiSummary: apiSettings.activeAiSummary || null,
+            aiTone: apiSettings.aiTone !== undefined ? apiSettings.aiTone : prev.aiTone,
+            geminiUsage: apiSettings.geminiUsage || prev.geminiUsage,
+            geminiStatus: apiSettings.geminiStatus || prev.geminiStatus,
+            geminiModel: apiSettings.geminiModel || '',
+            geminiBlockedModels: Number(apiSettings.geminiBlockedModels) || 0,
             localBusinessName: apiSettings.localBusinessName !== undefined ? apiSettings.localBusinessName : prev.localBusinessName,
             localBusinessType: apiSettings.localBusinessType !== undefined ? apiSettings.localBusinessType : prev.localBusinessType,
             localBusinessAddress: apiSettings.localBusinessAddress !== undefined ? apiSettings.localBusinessAddress : prev.localBusinessAddress,
@@ -144,6 +200,7 @@ function Settings() {
             ga4Id: apiSettings.ga4Id !== undefined ? apiSettings.ga4Id : prev.ga4Id,
             gscVerification: apiSettings.gscVerification !== undefined ? apiSettings.gscVerification : prev.gscVerification,
             enableAiBotBlocker: apiSettings.enableAiBotBlocker !== undefined ? !!apiSettings.enableAiBotBlocker : prev.enableAiBotBlocker,
+            aiBlockedBots: Array.isArray(apiSettings.aiBlockedBots) ? apiSettings.aiBlockedBots : prev.aiBlockedBots,
             enableAutoRedirects: apiSettings.enableAutoRedirects !== undefined ? !!apiSettings.enableAutoRedirects : prev.enableAutoRedirects,
             enableBreadcrumbs: apiSettings.enableBreadcrumbs !== undefined ? !!apiSettings.enableBreadcrumbs : prev.enableBreadcrumbs,
           }));
@@ -157,22 +214,71 @@ function Settings() {
     fetchSettings();
   }, []);
 
+  // Leaving with unsaved edits is easy to do on a form this long, so the browser
+  // asks first. Cleared as soon as a save succeeds.
+  useEffect(() => {
+    if (!dirty) {
+      return undefined;
+    }
 
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+      return '';
+    };
+
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  // Every field edit goes through here so a pending change clears the previous
+  // "saved" confirmation instead of leaving a stale success message on screen.
+  const updateSetting = (patch) => {
+    setSettings(prev => ({
+      ...prev,
+      ...(typeof patch === 'function' ? patch(prev) : patch),
+    }));
+    setLastSavedAt(null);
+    setDirty(true);
+  };
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const response = await updateSettings(settings);
+      const response = await updateSettings({
+        ...settings,
+        geminiApiKey: geminiKeyInput.trim(),
+        clearGeminiApiKey: clearGeminiKey,
+      });
       if (response && response.success) {
+        const saved = response.settings || {};
+        setSettings(prev => ({
+          ...prev,
+          hasGeminiApiKey: !!saved.hasGeminiApiKey,
+          hasAiProvider: saved.hasAiProvider !== undefined ? !!saved.hasAiProvider : prev.hasAiProvider,
+          activeAiSummary: saved.activeAiSummary !== undefined ? saved.activeAiSummary : prev.activeAiSummary,
+          geminiUsage: saved.geminiUsage || prev.geminiUsage,
+          geminiStatus: saved.geminiStatus || prev.geminiStatus,
+          geminiModel: saved.geminiModel || '',
+          geminiBlockedModels: Number(saved.geminiBlockedModels) || 0,
+        }));
+        setGeminiKeyInput('');
+        setClearGeminiKey(false);
+        setDirty(false);
+        setLastSavedAt(new Date());
         setToastMessage('Configuration applied and saved successfully!');
         setOpenToast(true);
+        // Lets the global "no Gemini key" notice re-check without a reload.
+        window.dispatchEvent(new Event('frank-seo-settings-saved'));
       } else {
         setErrorMessage(response?.message || 'Failed to update configurations.');
         setErrorToast(true);
       }
     } catch (err) {
       console.error("Failed to save settings via API:", err);
-      setErrorMessage('A network error occurred while saving.');
+      // The REST API rejects an invalid Gemini key with a specific message, so
+      // pass that through instead of a generic network error.
+      setErrorMessage(err?.response?.data?.message || 'A network error occurred while saving.');
       setErrorToast(true);
     } finally {
       setSaving(false);
@@ -224,20 +330,7 @@ function Settings() {
 
   return (
     <Box sx={{ fontFamily: 'var(--sans)', pb: 5 }}>
-      {/* Premium Header */}
-      <Box 
-        className="glass-panel"
-        sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          p: 3.5, 
-          mb: 4.5,
-          borderRadius: '20px'
-        }}
-      >
-        <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(99, 102, 241, 0.08)', color: 'var(--primary)', mr: 2.5 }}>
-          <SettingsIcon sx={{ fontSize: 28 }} />
-        </Box>
+      <Box className="page-head">
         <Box>
           <Typography 
             variant="h4" 
@@ -258,31 +351,32 @@ function Settings() {
       </Box>
 
       {/* Main Settings Grid Layout */}
-      <Grid container spacing={4}>
+      <Grid container spacing={3}>
         {/* Left Columns - Detailed settings modules */}
-        <Grid item xs={12} md={8}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Grid item xs={12} lg={8}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             {/* Dedicated XML Sitemap Navigation Banner */}
             <Box 
               className="glass-panel" 
               sx={{ 
-                p: 3.5, 
-                borderRadius: '20px', 
+                p: 2.5, 
+                borderRadius: 'var(--radius)', 
                 border: '1px solid var(--border)',
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'space-between', 
                 flexWrap: 'wrap', 
                 gap: 2,
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(16, 185, 129, 0.03) 100%)'
+                background: 'var(--paper-2)'
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: '1 1 280px', minWidth: 0 }}>
                 <Box sx={{ 
                   width: 46, 
                   height: 46, 
-                  borderRadius: '14px', 
-                  bgcolor: 'rgba(99, 102, 241, 0.12)', 
+                  flexShrink: 0,
+                  borderRadius: 'var(--radius-inner)', 
+                  bgcolor: 'color-mix(in oklab, var(--accent) 12%, transparent)', 
                   display: 'flex', 
                   alignItems: 'center', 
                   justifyContent: 'center',
@@ -290,7 +384,7 @@ function Settings() {
                 }}>
                   <AccountTreeIcon sx={{ fontSize: 26 }} />
                 </Box>
-                <Box>
+                <Box sx={{ minWidth: 0 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.3 }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', fontSize: '1.05rem', letterSpacing: '-0.02em' }}>
                       XML Sitemap Engine
@@ -302,7 +396,7 @@ function Settings() {
                         fontWeight: 700, 
                         fontSize: '0.72rem',
                         fontFamily: 'var(--sans)',
-                        bgcolor: 'rgba(99, 102, 241, 0.1)',
+                        bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)',
                         color: 'var(--primary)',
                         borderRadius: '6px'
                       }}
@@ -319,19 +413,20 @@ function Settings() {
                 to="/sitemap"
                 endIcon={<ChevronRightIcon sx={{ fontSize: '18px !important' }} />}
                 sx={{
+                  flexShrink: 0,
                   textTransform: 'none',
                   fontFamily: 'var(--sans)',
                   fontWeight: 700,
                   fontSize: '0.85rem',
                   borderRadius: '10px',
                   color: 'var(--primary)',
-                  borderColor: 'rgba(99, 102, 241, 0.35)',
-                  bgcolor: 'var(--glass-bg)',
+                  borderColor: 'color-mix(in oklab, var(--accent) 35%, transparent)',
+                  bgcolor: 'transparent',
                   px: 2.2,
                   py: 1,
                   '&:hover': {
                     borderColor: 'var(--primary)',
-                    bgcolor: 'rgba(99, 102, 241, 0.08)'
+                    bgcolor: 'color-mix(in oklab, var(--accent) 8%, transparent)'
                   }
                 }}
               >
@@ -340,8 +435,8 @@ function Settings() {
             </Box>
 
             {/* Crawler Settings Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <TuneIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Crawler Preferences
@@ -354,7 +449,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.xmlSitemaps} 
-                        onChange={(e) => setSettings({ ...settings, xmlSitemaps: e.target.checked })}
+                        onChange={(e) => updateSetting({ xmlSitemaps: e.target.checked })}
                         sx={{
                           '& .MuiSwitch-switchBase.Mui-checked': {
                             color: 'var(--primary)',
@@ -394,14 +489,14 @@ function Settings() {
                       { value: 4, label: '4' },
                       { value: 5, label: '5 Levels' },
                     ]}
-                    onChange={(e, val) => setSettings({ ...settings, crawlDepth: val })}
+                    onChange={(e, val) => updateSetting({ crawlDepth: val })}
                     sx={{
                       mx: 1.5,
                       width: 'calc(100% - 24px)',
                       color: 'var(--primary)',
                       '& .MuiSlider-thumb': {
                         '&:hover, &.Mui-focusVisible': {
-                          boxShadow: '0px 0px 0px 8px rgba(99, 102, 241, 0.16)',
+                          boxShadow: '0px 0px 0px 8px color-mix(in oklab, var(--accent) 16%, transparent)',
                         },
                       },
                       '& .MuiSlider-markLabel': {
@@ -432,14 +527,14 @@ function Settings() {
                       { value: 2, label: '2s' },
                       { value: 5, label: '5s (Safe)' },
                     ]}
-                    onChange={(e, val) => setSettings({ ...settings, crawlInterval: val })}
+                    onChange={(e, val) => updateSetting({ crawlInterval: val })}
                     sx={{
                       mx: 1.5,
                       width: 'calc(100% - 24px)',
                       color: 'var(--primary)',
                       '& .MuiSlider-thumb': {
                         '&:hover, &.Mui-focusVisible': {
-                          boxShadow: '0px 0px 0px 8px rgba(99, 102, 241, 0.16)',
+                          boxShadow: '0px 0px 0px 8px color-mix(in oklab, var(--accent) 16%, transparent)',
                         },
                       },
                       '& .MuiSlider-markLabel': {
@@ -459,8 +554,8 @@ function Settings() {
             </Box>
 
             {/* Global Features Settings Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <AutoAwesomeIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Global Features Integration
@@ -473,7 +568,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableWooCommerceSEO} 
-                        onChange={(e) => setSettings({ ...settings, enableWooCommerceSEO: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableWooCommerceSEO: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -495,7 +590,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableLocalSEO} 
-                        onChange={(e) => setSettings({ ...settings, enableLocalSEO: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableLocalSEO: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -517,7 +612,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableOpenGraph} 
-                        onChange={(e) => setSettings({ ...settings, enableOpenGraph: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableOpenGraph: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -539,7 +634,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableImageSEO} 
-                        onChange={(e) => setSettings({ ...settings, enableImageSEO: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableImageSEO: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -561,7 +656,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableAdvancedSchema} 
-                        onChange={(e) => setSettings({ ...settings, enableAdvancedSchema: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableAdvancedSchema: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -583,29 +678,84 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableAiBotBlocker} 
-                        onChange={(e) => setSettings({ ...settings, enableAiBotBlocker: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableAiBotBlocker: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
                     label={
                       <Box>
                         <Typography sx={{ fontWeight: 600, fontFamily: 'var(--sans)', fontSize: '0.9rem', color: 'var(--text-h)' }}>
-                          AI Bot Blocker (Anti-Scraping)
+                          AI crawler rules
                         </Typography>
                         <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.8rem', fontFamily: 'var(--sans)' }}>
-                          Block AI crawlers (OpenAI, Anthropic, etc.) from scraping your site.
+                          Off by default. Blocking GPTBot or ClaudeBot also stops your pages being cited and linked in AI answers.
                         </Typography>
                       </Box>
                     }
                   />
                 </Grid>
 
+                {settings.enableAiBotBlocker && (
+                  <Grid item xs={12}>
+                    <Box
+                      sx={{
+                        border: '1px solid var(--border)',
+                        borderRadius: 'var(--radius-inner)',
+                        p: 2,
+                        maxWidth: 760,
+                      }}
+                    >
+                      <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.8rem', color: 'var(--text)', opacity: 0.75, mb: 1 }}>
+                        Choose which crawlers to disallow in robots.txt. Nothing is blocked until you tick it.
+                      </Typography>
+                      {AI_BOT_GROUPS.map((group) => (
+                        <Box key={group.label} sx={{ mt: 1.5 }}>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.75rem', letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text)', opacity: 0.6, mb: 0.5 }}>
+                            {group.label}
+                          </Typography>
+                          <FormGroup sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 2 }}>
+                            {group.bots.map(([bot, description]) => {
+                              const checked = Array.isArray(settings.aiBlockedBots) && settings.aiBlockedBots.includes(bot);
+                              return (
+                                <FormControlLabel
+                                  key={bot}
+                                  control={
+                                    <Checkbox
+                                      size="small"
+                                      checked={checked}
+                                      onChange={() =>
+                                        updateSetting((prev) => {
+                                          const list = Array.isArray(prev.aiBlockedBots) ? prev.aiBlockedBots : [];
+                                          return {
+                                            aiBlockedBots: list.includes(bot) ? list.filter((b) => b !== bot) : [...list, bot],
+                                          };
+                                        })
+                                      }
+                                      sx={{ color: 'var(--text)', opacity: 0.6, '&.Mui-checked': { color: 'var(--primary)' }, py: 0.25 }}
+                                    />
+                                  }
+                                  label={
+                                    <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.8rem', color: 'var(--text-h)' }}>
+                                      <span style={{ fontFamily: 'monospace' }}>{bot}</span>
+                                      <span style={{ opacity: 0.6 }}> — {description}</span>
+                                    </Typography>
+                                  }
+                                />
+                              );
+                            })}
+                          </FormGroup>
+                        </Box>
+                      ))}
+                    </Box>
+                  </Grid>
+                )}
+
                 <Grid item xs={12} md={6}>
                   <FormControlLabel
                     control={
                       <Switch 
                         checked={settings.enableAutoRedirects} 
-                        onChange={(e) => setSettings({ ...settings, enableAutoRedirects: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableAutoRedirects: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -627,7 +777,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableBreadcrumbs} 
-                        onChange={(e) => setSettings({ ...settings, enableBreadcrumbs: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableBreadcrumbs: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -647,8 +797,8 @@ function Settings() {
             </Box>
 
             {/* External Integrations Settings Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <TuneIcon sx={{ color: '#10b981' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   External Integrations
@@ -662,11 +812,11 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.ga4Id || ''}
-                    onChange={(e) => setSettings({ ...settings, ga4Id: e.target.value })}
+                    onChange={(e) => updateSetting({ ga4Id: e.target.value })}
                     placeholder="G-XXXXXXXXXX"
                     helperText="Paste your GA4 Measurement ID here. Frank SEO will automatically inject the gtag.js snippet into the header."
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -674,15 +824,15 @@ function Settings() {
 
                 <Grid item xs={12}>
                   <TextField
-                    label="Google Search Console Verification"
+                    label="Search Console verification tag"
                     variant="outlined"
                     fullWidth
                     value={settings.gscVerification || ''}
-                    onChange={(e) => setSettings({ ...settings, gscVerification: e.target.value })}
+                    onChange={(e) => updateSetting({ gscVerification: e.target.value })}
                     placeholder="Paste the HTML tag content here (e.g. xyz123...)"
-                    helperText="Paste the value of the content attribute from your Google HTML verification tag."
+                    helperText="Prints the google-site-verification meta tag only. This plugin does not read Search Console data."
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -691,8 +841,8 @@ function Settings() {
             </Box>
 
             {/* AI Assistant Settings Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <VpnKeyIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   AI Assistant Settings
@@ -709,9 +859,9 @@ function Settings() {
                     type={showApiKey ? 'text' : 'password'}
                     variant="outlined"
                     fullWidth
-                    value={settings.geminiApiKey || ''}
-                    onChange={(e) => setSettings({ ...settings, geminiApiKey: e.target.value })}
-                    placeholder="AIzaSy..."
+                    value={geminiKeyInput}
+                    onChange={(e) => { setGeminiKeyInput(e.target.value); setClearGeminiKey(false); setDirty(true); }}
+                    placeholder={settings.hasGeminiApiKey ? 'Stored on this site — type to replace' : 'AIzaSy...'}
                     InputProps={{
                       endAdornment: (
                         <InputAdornment position="end">
@@ -740,7 +890,7 @@ function Settings() {
                     }
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: 'var(--radius-inner)',
                         fontFamily: 'var(--sans)',
                         fontSize: '0.9rem',
                         '& fieldset': { borderColor: 'var(--border)' },
@@ -752,12 +902,121 @@ function Settings() {
                     }}
                   />
                 </Grid>
+
+                {settings.hasGeminiApiKey && (
+                  <Grid item xs={12}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                      <Chip
+                        size="small"
+                        label="Key stored"
+                        sx={{ fontFamily: 'var(--sans)', bgcolor: 'color-mix(in oklab, var(--success) 12%, transparent)', color: 'var(--success)' }}
+                      />
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={() => { setClearGeminiKey(true); setGeminiKeyInput(''); setDirty(true); }}
+                        sx={{ fontFamily: 'var(--sans)', textTransform: 'none', borderRadius: 'var(--radius-inner)', px: 1.5 }}
+                      >
+                        Remove stored key
+                      </Button>
+                      {clearGeminiKey && (
+                        <Chip
+                          size="small"
+                          label="Key will be removed when you save"
+                          sx={{ fontFamily: 'var(--sans)', bgcolor: 'color-mix(in oklab, var(--error) 12%, transparent)', color: 'var(--error)' }}
+                        />
+                      )}
+                    </Box>
+                  </Grid>
+                )}
+
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    select
+                    label="AI writing style"
+                    variant="outlined"
+                    fullWidth
+                    value={settings.aiTone || 'Professional'}
+                    onChange={(e) => updateSetting({ aiTone: e.target.value })}
+                    helperText="The AI writes in the language of the page. This sets its tone."
+                    sx={{
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' },
+                      '& .MuiFormHelperText-root': { fontFamily: 'var(--sans)', fontSize: '0.78rem' }
+                    }}
+                  >
+                    <MenuItem value="Professional">Professional and factual</MenuItem>
+                    <MenuItem value="Friendly">Friendly and conversational</MenuItem>
+                    <MenuItem value="Persuasive">Persuasive and action oriented</MenuItem>
+                    <MenuItem value="Neutral">Neutral and descriptive</MenuItem>
+                  </TextField>
+                </Grid>
+
+                {(settings.hasGeminiApiKey || settings.hasAiProvider) && (
+                  <Grid item xs={12} md={6}>
+                    <Box sx={{ p: 1.75, borderRadius: 'var(--radius-inner)', border: '1px solid var(--border)', background: 'var(--paper-3)' }}>
+                      <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text)', opacity: 0.75, mb: 0.75 }}>
+                        AI status
+                      </Typography>
+                      {settings.activeAiSummary && settings.activeAiSummary.ready ? (
+                        <>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-h)' }}>
+                            Active Engine: {settings.activeAiSummary.label}
+                          </Typography>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text-h)' }}>
+                            Model: {settings.activeAiSummary.lastModel || settings.activeAiSummary.model}
+                          </Typography>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text-h)' }}>
+                            {settings.activeAiSummary.usageToday || 0} AI request{(settings.activeAiSummary.usageToday || 0) === 1 ? '' : 's'} sent today
+                          </Typography>
+                          {settings.activeAiSummary.lastError && (
+                            <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.78rem', fontWeight: 600, color: 'var(--error)', mt: 0.5 }}>
+                              Last error: {settings.activeAiSummary.lastError}
+                            </Typography>
+                          )}
+                          {window.frankSeoData?.proAiUrl && (
+                            <Box sx={{ mt: 1 }}>
+                              <a href={window.frankSeoData.proAiUrl} className="fsp-free-pro-link">
+                                Configure AI Engine &amp; Providers →
+                              </a>
+                            </Box>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text-h)' }}>
+                            {settings.geminiUsage?.count || 0} request{(settings.geminiUsage?.count || 0) === 1 ? '' : 's'} sent today
+                          </Typography>
+                          <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text-h)' }}>
+                            Model: {settings.geminiModel || settings.geminiStatus?.model || 'not chosen yet'}
+                          </Typography>
+                          {settings.geminiStatus?.last_success ? (
+                            <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.78rem', color: 'var(--success)', mt: 0.5 }}>
+                              Last success {new Date(settings.geminiStatus.last_success * 1000).toLocaleString()}
+                            </Typography>
+                          ) : null}
+                          {settings.geminiStatus?.last_error && (
+                            <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.78rem', color: 'var(--error)', mt: 0.5 }}>
+                              Last error: {settings.geminiStatus.last_error}
+                            </Typography>
+                          )}
+                          {settings.geminiBlockedModels > 0 && (
+                            <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.78rem', color: 'var(--text)', opacity: 0.75, mt: 0.5 }}>
+                              {settings.geminiBlockedModels} model{settings.geminiBlockedModels === 1 ? '' : 's'} temporarily skipped
+                            </Typography>
+                          )}
+                        </>
+                      )}
+                    </Box>
+                  </Grid>
+                )}
               </Grid>
             </Box>
 
             {/* Verification Rules Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <CodeIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Audit Standards
@@ -770,7 +1029,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.checkMetaData} 
-                        onChange={(e) => setSettings({ ...settings, checkMetaData: e.target.checked })}
+                        onChange={(e) => updateSetting({ checkMetaData: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -792,7 +1051,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.checkAltTags} 
-                        onChange={(e) => setSettings({ ...settings, checkAltTags: e.target.checked })}
+                        onChange={(e) => updateSetting({ checkAltTags: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -814,7 +1073,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.checkBrokenLinks} 
-                        onChange={(e) => setSettings({ ...settings, checkBrokenLinks: e.target.checked })}
+                        onChange={(e) => updateSetting({ checkBrokenLinks: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -834,14 +1093,14 @@ function Settings() {
             </Box>
 
             {/* Local Business SEO Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <StorefrontIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Local Business SEO
                 </Typography>
               </Box>
-              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.85rem', fontFamily: 'var(--sans)', mb: 3 }}>
+              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.85rem', fontFamily: 'var(--sans)', mb: 2.5 }}>
                 Help Google Maps and Local Search understand your physical business by filling out these details. It automatically generates LocalBusiness schema on your homepage.
               </Typography>
 
@@ -852,24 +1111,25 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.localBusinessName || ''}
-                    onChange={(e) => setSettings({ ...settings, localBusinessName: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessName: e.target.value })}
                     placeholder="Frank's Pizza"
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
                 </Grid>
                 <Grid item xs={12} md={6}>
-                  <Select
+                  <TextField
+                    select
+                    label="Business Type"
+                    variant="outlined"
                     value={settings.localBusinessType || 'LocalBusiness'}
-                    onChange={(e) => setSettings({ ...settings, localBusinessType: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessType: e.target.value })}
                     fullWidth
                     sx={{
-                      borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem',
-                      '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' },
-                      '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--primary)' },
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--primary)', borderWidth: '1px' }
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   >
                     <MenuItem value="LocalBusiness">Local Business (Generic)</MenuItem>
@@ -877,7 +1137,7 @@ function Settings() {
                     <MenuItem value="MedicalBusiness">Medical Clinic / Dentist</MenuItem>
                     <MenuItem value="Store">Retail Store</MenuItem>
                     <MenuItem value="HomeAndConstructionBusiness">Plumber / Construction</MenuItem>
-                  </Select>
+                  </TextField>
                 </Grid>
                 <Grid item xs={12}>
                   <TextField
@@ -885,10 +1145,10 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.localBusinessAddress || ''}
-                    onChange={(e) => setSettings({ ...settings, localBusinessAddress: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessAddress: e.target.value })}
                     placeholder="123 Main St"
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -899,9 +1159,9 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.localBusinessCity || ''}
-                    onChange={(e) => setSettings({ ...settings, localBusinessCity: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessCity: e.target.value })}
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -912,9 +1172,9 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.localBusinessZip || ''}
-                    onChange={(e) => setSettings({ ...settings, localBusinessZip: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessZip: e.target.value })}
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -925,9 +1185,9 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.localBusinessPhone || ''}
-                    onChange={(e) => setSettings({ ...settings, localBusinessPhone: e.target.value })}
+                    onChange={(e) => updateSetting({ localBusinessPhone: e.target.value })}
                     sx={{
-                      '& .MuiOutlinedInput-root': { borderRadius: '12px', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
+                      '& .MuiOutlinedInput-root': { borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)', fontSize: '0.9rem', '& fieldset': { borderColor: 'var(--border)' }, '&:hover fieldset': { borderColor: 'var(--primary)' }, '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' } },
                       '& .MuiInputLabel-root': { fontFamily: 'var(--sans)', fontSize: '0.9rem' }
                     }}
                   />
@@ -936,8 +1196,8 @@ function Settings() {
             </Box>
 
             {/* Link Analytics Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <LinkIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Link Analytics
@@ -950,7 +1210,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.excludeMenus} 
-                        onChange={(e) => setSettings({ ...settings, excludeMenus: e.target.checked })}
+                        onChange={(e) => updateSetting({ excludeMenus: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -972,7 +1232,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.excludeFooters} 
-                        onChange={(e) => setSettings({ ...settings, excludeFooters: e.target.checked })}
+                        onChange={(e) => updateSetting({ excludeFooters: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -994,7 +1254,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.excludeSidebars} 
-                        onChange={(e) => setSettings({ ...settings, excludeSidebars: e.target.checked })}
+                        onChange={(e) => updateSetting({ excludeSidebars: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -1014,8 +1274,8 @@ function Settings() {
             </Box>
 
             {/* Email & Report Preferences Card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
                 <MailOutlineIcon sx={{ color: 'var(--primary)' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
                   Email & Report Preferences
@@ -1028,7 +1288,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableScanEmail || false} 
-                        onChange={(e) => setSettings({ ...settings, enableScanEmail: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableScanEmail: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -1050,7 +1310,7 @@ function Settings() {
                     control={
                       <Switch 
                         checked={settings.enableScheduledEmail || false} 
-                        onChange={(e) => setSettings({ ...settings, enableScheduledEmail: e.target.checked })}
+                        onChange={(e) => updateSetting({ enableScheduledEmail: e.target.checked })}
                         sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--primary)', '& + .MuiSwitch-track': { backgroundColor: 'var(--primary)' } } }}
                       />
                     }
@@ -1073,12 +1333,12 @@ function Settings() {
                     variant="outlined"
                     fullWidth
                     value={settings.emailRecipients || ''}
-                    onChange={(e) => setSettings({ ...settings, emailRecipients: e.target.value })}
+                    onChange={(e) => updateSetting({ emailRecipients: e.target.value })}
                     placeholder="admin@example.com, seo@example.com"
                     helperText="Comma-separated list of email addresses that will receive the reports."
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: 'var(--radius-inner)',
                         fontFamily: 'var(--sans)',
                         fontSize: '0.9rem',
                         '& fieldset': { borderColor: 'var(--border)' },
@@ -1096,13 +1356,93 @@ function Settings() {
         </Grid>
 
         {/* Right Columns - Schedules, Exclusions, Action Button */}
-        <Grid item xs={12} md={4}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Grid item xs={12} lg={4}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {/* Schedule configuration */}
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
+                <AccessTimeIcon sx={{ color: 'var(--primary)' }} />
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                  Audit Trigger Schedule
+                </Typography>
+              </Box>
+              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.82rem', fontFamily: 'var(--sans)', mb: 2 }}>
+                Schedule cron tasks to audit your pages automatically in the background.
+              </Typography>
+              <Select
+                value={settings.schedule}
+                onChange={(e) => updateSetting({ schedule: e.target.value })}
+                fullWidth
+                sx={{
+                  borderRadius: 'var(--radius-inner)',
+                  fontFamily: 'var(--sans)',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  backgroundColor: 'color-mix(in oklab, var(--ink) 5%, transparent)',
+                  border: '1px solid var(--border)',
+                  '.MuiOutlinedInput-notchedOutline': { border: 'none' },
+                  '&:hover': {
+                    backgroundColor: 'color-mix(in oklab, var(--ink) 10%, transparent)',
+                    border: '1px solid var(--primary)'
+                  },
+                  '&.Mui-focused': { border: '1px solid var(--primary)' }
+                }}
+              >
+                <MenuItem value="Disabled" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Disabled (Manual Only)</MenuItem>
+                <MenuItem value="Daily" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 24 Hours (Daily)</MenuItem>
+                <MenuItem value="Weekly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 7 Days (Weekly)</MenuItem>
+                <MenuItem value="Monthly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 30 Days (Monthly)</MenuItem>
+              </Select>
+            </Box>
+
+            {/* Exclusion configuration */}
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+              <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 1 }}>
+                Exclude URL Patterns
+              </Typography>
+              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.8rem', fontFamily: 'var(--sans)', mb: 2 }}>
+                Write exact regex patterns or standard path filters (one per line) to block from indexing:
+              </Typography>
+              <TextField
+                multiline
+                rows={4}
+                value={settings.excludePatterns}
+                onChange={(e) => updateSetting({ excludePatterns: e.target.value })}
+                fullWidth
+                placeholder="*/sample-page/*"
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    fontFamily: 'var(--mono)',
+                    fontSize: '0.8rem',
+                    borderRadius: 'var(--radius-inner)',
+                    backgroundColor: 'color-mix(in oklab, var(--ink) 2%, transparent)',
+                    '& fieldset': {
+                      borderColor: 'var(--border)'
+                    },
+                    '&:hover fieldset': {
+                      borderColor: 'var(--primary)'
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: 'var(--primary)',
+                      borderWidth: '1px'
+                    }
+                  }
+                }}
+              />
+            </Box>
+
             {/* Action card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
-              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 3 }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center' }}>
+              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 2.5 }}>
                 Double check your changes before applying. Saved settings will immediately control the next crawler sweep.
               </Typography>
+              {dirty && (
+                <Chip
+                  size="small"
+                  label="Unsaved changes"
+                  sx={{ mb: 1.5, fontFamily: 'var(--sans)', bgcolor: 'color-mix(in oklab, var(--warning) 14%, transparent)', color: 'var(--warning)' }}
+                />
+              )}
               <Button
                 variant="contained"
                 className="btn-glow btn-pulse"
@@ -1118,14 +1458,19 @@ function Settings() {
               >
                 {saving ? 'Updating Options...' : 'Apply Configurations'}
               </Button>
+              {lastSavedAt && (
+                <Typography sx={{ mt: 1.5, fontSize: '0.8rem', color: 'var(--success)', fontFamily: 'var(--sans)' }}>
+                  ✓ Settings saved at {lastSavedAt.toLocaleTimeString()}
+                </Typography>
+              )}
             </Box>
 
             {/* Reset card */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', textAlign: 'center', borderColor: 'rgba(239, 68, 68, 0.2)', borderWidth: '1px', borderStyle: 'solid' }}>
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center', borderColor: 'color-mix(in oklab, var(--danger) 20%, transparent)', borderWidth: '1px', borderStyle: 'solid' }}>
               <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: '#ef4444', mb: 1 }}>
                 Danger Zone
               </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 3 }}>
+              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 2.5 }}>
                 Completely reset all plugin data, including audit history, settings, and scanned pages. This action cannot be undone.
               </Typography>
               <Button
@@ -1144,79 +1489,6 @@ function Settings() {
                 Reset Plugin Data
               </Button>
             </Box>
-
-            {/* Schedule configuration */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
-                <AccessTimeIcon sx={{ color: 'var(--primary)' }} />
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
-                  Audit Trigger Schedule
-                </Typography>
-              </Box>
-              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.82rem', fontFamily: 'var(--sans)', mb: 2 }}>
-                Schedule cron tasks to audit your pages automatically in the background.
-              </Typography>
-              <Select
-                value={settings.schedule}
-                onChange={(e) => setSettings({ ...settings, schedule: e.target.value })}
-                fullWidth
-                sx={{
-                  borderRadius: '12px',
-                  fontFamily: 'var(--sans)',
-                  fontSize: '0.88rem',
-                  fontWeight: 600,
-                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid var(--border)',
-                  '.MuiOutlinedInput-notchedOutline': { border: 'none' },
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    border: '1px solid var(--primary)'
-                  },
-                  '&.Mui-focused': { border: '1px solid var(--primary)' }
-                }}
-              >
-                <MenuItem value="Disabled" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Disabled (Manual Only)</MenuItem>
-                <MenuItem value="Daily" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 24 Hours (Daily)</MenuItem>
-                <MenuItem value="Weekly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 7 Days (Weekly)</MenuItem>
-                <MenuItem value="Monthly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Every 30 Days (Monthly)</MenuItem>
-              </Select>
-            </Box>
-
-            {/* Exclusion configuration */}
-            <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-              <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 1 }}>
-                Exclude URL Patterns
-              </Typography>
-              <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.8rem', fontFamily: 'var(--sans)', mb: 2 }}>
-                Write exact regex patterns or standard path filters (one per line) to block from indexing:
-              </Typography>
-              <TextField
-                multiline
-                rows={4}
-                value={settings.excludePatterns}
-                onChange={(e) => setSettings({ ...settings, excludePatterns: e.target.value })}
-                fullWidth
-                placeholder="*/sample-page/*"
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    fontFamily: 'var(--mono)',
-                    fontSize: '0.8rem',
-                    borderRadius: '12px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                    '& fieldset': {
-                      borderColor: 'var(--border)'
-                    },
-                    '&:hover fieldset': {
-                      borderColor: 'var(--primary)'
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: 'var(--primary)',
-                      borderWidth: '1px'
-                    }
-                  }
-                }}
-              />
-            </Box>
           </Box>
         </Grid>
       </Grid>
@@ -1232,11 +1504,11 @@ function Settings() {
           onClose={handleCloseToast} 
           severity="success" 
           sx={{ 
-            borderRadius: '12px', 
+            borderRadius: 'var(--radius-inner)', 
             fontFamily: 'var(--sans)', 
             fontWeight: 600,
-            boxShadow: '0 8px 32px 0 rgba(16, 185, 129, 0.15)',
-            border: '1px solid rgba(16, 185, 129, 0.25)'
+            boxShadow: 'none',
+            border: '1px solid color-mix(in oklab, var(--success) 25%, transparent)'
           }}
         >
           {toastMessage}
@@ -1253,11 +1525,11 @@ function Settings() {
           onClose={handleCloseErrorToast} 
           severity="error" 
           sx={{ 
-            borderRadius: '12px', 
+            borderRadius: 'var(--radius-inner)', 
             fontFamily: 'var(--sans)', 
             fontWeight: 600,
-            boxShadow: '0 8px 32px 0 rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.25)'
+            boxShadow: 'none',
+            border: '1px solid color-mix(in oklab, var(--danger) 25%, transparent)'
           }}
         >
           {errorMessage}
@@ -1271,18 +1543,18 @@ function Settings() {
         container={() => document.getElementById('frank-seo-audit-root')}
         PaperProps={{
           sx: {
-            borderRadius: '20px',
+            borderRadius: 'var(--radius)',
             padding: '16px',
             backgroundColor: 'var(--bg)',
             backgroundImage: 'none',
             border: '1px solid var(--border)',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)'
+            boxShadow: 'none'
           }
         }}
         slotProps={{
           backdrop: {
             sx: {
-              backdropFilter: 'blur(4px)',
+              
               backgroundColor: 'rgba(15, 23, 42, 0.3)'
             }
           }

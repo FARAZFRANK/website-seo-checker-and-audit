@@ -2,8 +2,10 @@ import axios from 'axios';
 
 // frankSeoData is passed via wp_localize_script in class-frank-seo-admin.php
 const apiSettings = window.frankSeoData || {
-  api_url: 'http://localhost/wp-json/frank-seo/v1/',
-  nonce: '',
+  // Never fall back to localhost: that silently sent every request to the
+  // editor's own machine. Same-origin REST is the only sensible default.
+  api_url: `${window.location.origin}/wp-json/frank-seo/v1/`,
+  nonce: (window.wpApiSettings && window.wpApiSettings.nonce) || '',
 };
 
 const apiClient = axios.create({
@@ -26,6 +28,15 @@ export const getPages = async () => {
 
 export const getPageDetails = async (id) => {
   const response = await apiClient.get(`pages/${id}`);
+  return response.data;
+};
+
+export const generateCompetitorStrategy = async (url, issues, ownScore) => {
+  const response = await apiClient.post('competitor-strategy', {
+    url,
+    issues: (issues || []).map((issue) => ({ type: issue.type, details: issue.details })),
+    own_score: ownScore,
+  });
   return response.data;
 };
 
@@ -127,6 +138,16 @@ export const runCompetitorAudit = async (url) => {
 
 export const generateSeoMetaAi = async (title, content, keyword) => {
   const response = await apiClient.post('seo-ai/generate', { title, content, keyword });
+  return response.data;
+};
+
+export const generateSeoMetaBulk = async (postIds) => {
+  const response = await apiClient.post('seo-ai/bulk', { post_ids: postIds });
+  return response.data;
+};
+
+export const suggestKeywords = async (title, content) => {
+  const response = await apiClient.post('seo-ai/keywords', { title, content });
   return response.data;
 };
 

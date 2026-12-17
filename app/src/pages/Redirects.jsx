@@ -22,9 +22,11 @@ import {
   IconButton,
   Card,
   CardContent,
-  Alert
+  Alert,
+  Snackbar
 } from '@mui/material';
 import SwapCallsIcon from '@mui/icons-material/SwapCalls';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
 import { getRedirects, saveRedirect, deleteRedirect } from '../api';
@@ -41,6 +43,9 @@ function Redirects() {
   const [urlTo, setUrlTo] = useState('');
   const [status, setStatus] = useState(301);
   const [submitting, setSubmitting] = useState(false);
+  // Saving used to just close the dialog, which left the author unsure whether
+  // the rule was written.
+  const [toast, setToast] = useState({ open: false, message: '' });
 
   const fetchRedirectsData = async () => {
     setLoading(true);
@@ -64,7 +69,9 @@ function Redirects() {
       setFormId(rule.id);
       setUrlFrom(rule.url_from);
       setUrlTo(rule.url_to);
-      setStatus(rule.status);
+      // rule.status comes back from MySQL as a string; the Select options are
+      // numbers, so a bare setStatus() left the dropdown blank.
+      setStatus(parseInt(rule.status, 10) || 301);
     } else {
       setFormId(0);
       setUrlFrom('');
@@ -91,6 +98,10 @@ function Redirects() {
         status: status
       });
       if (response.success) {
+        setToast({
+          open: true,
+          message: formId > 0 ? 'Redirect rule updated.' : 'Redirect rule saved.'
+        });
         handleCloseDialog();
         fetchRedirectsData();
       }
@@ -108,6 +119,7 @@ function Redirects() {
     try {
       const response = await deleteRedirect(id);
       if (response.success) {
+        setToast({ open: true, message: 'Redirect rule deleted.' });
         fetchRedirectsData();
       }
     } catch (err) {
@@ -118,23 +130,8 @@ function Redirects() {
 
   return (
     <Box sx={{ fontFamily: 'var(--sans)' }}>
-      {/* Banner */}
-      <Box
-        className="glass-panel"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          p: 3.5,
-          mb: 4.5,
-          borderRadius: '20px'
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(99, 102, 241, 0.08)', color: 'var(--primary)', mr: 2.5 }}>
-            <SwapCallsIcon sx={{ fontSize: 28 }} />
-          </Box>
-          <Box>
+      <Box className="page-head">
+        <Box>
             <Typography
               variant="h4"
               sx={{
@@ -150,25 +147,24 @@ function Redirects() {
             <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
               Configure 301, 302, and 307 HTTP redirects to handle moved content and prevent user 404s.
             </Typography>
-          </Box>
         </Box>
         <Button
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => handleOpenDialog()}
           sx={{
-            background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+            background: 'var(--accent)',
             color: '#fff',
             fontFamily: 'var(--sans)',
             fontWeight: 600,
             textTransform: 'none',
             borderRadius: '10px',
-            px: 3,
+            px: 2.5,
             py: 1.2,
-            boxShadow: '0 4px 14px rgba(99, 102, 241, 0.25)',
+            boxShadow: 'none',
             '&:hover': {
               transform: 'translateY(-1px)',
-              boxShadow: '0 6px 20px rgba(99, 102, 241, 0.35)'
+              boxShadow: 'none'
             }
           }}
         >
@@ -177,17 +173,17 @@ function Redirects() {
       </Box>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3, borderRadius: '12px', fontFamily: 'var(--sans)' }}>
+        <Alert severity="error" sx={{ mb: 2.5, borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)' }}>
           {error}
         </Alert>
       )}
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 8, borderRadius: '20px' }}>
+        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
           <CircularProgress sx={{ color: 'var(--primary)' }} />
         </Box>
       ) : redirects.length === 0 ? (
-        <Box className="glass-panel" sx={{ p: 5, borderRadius: '20px', textAlign: 'center' }}>
+        <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500, mb: 1 }}>
             No redirect rules configured.
           </Typography>
@@ -196,9 +192,9 @@ function Redirects() {
           </Typography>
         </Box>
       ) : (
-        <TableContainer className="glass-panel" sx={{ borderRadius: '20px', overflow: 'hidden', mb: 5 }}>
+        <TableContainer className="glass-panel" sx={{ borderRadius: 'var(--radius)', overflowX: 'auto', mb: 3 }}>
           <Table>
-            <TableHead sx={{ background: 'rgba(99, 102, 241, 0.03)' }}>
+            <TableHead sx={{ background: 'color-mix(in oklab, var(--accent) 3%, transparent)' }}>
               <TableRow>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)' }}>Source Path</TableCell>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)' }}>Target Destination</TableCell>
@@ -216,7 +212,7 @@ function Redirects() {
                   <TableCell align="center">
                     <span
                       style={{
-                        backgroundColor: row.status === 301 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(99, 102, 241, 0.12)',
+                        backgroundColor: row.status === 301 ? 'color-mix(in oklab, var(--success) 12%, transparent)' : 'color-mix(in oklab, var(--accent) 12%, transparent)',
                         color: row.status === 301 ? 'var(--success)' : 'var(--primary)',
                         padding: '2px 8px',
                         borderRadius: '6px',
@@ -234,7 +230,7 @@ function Redirects() {
                   </TableCell>
                   <TableCell align="center">
                     <IconButton onClick={() => handleOpenDialog(row)} sx={{ color: 'var(--primary)' }} title="Edit">
-                      <SwapCallsIcon fontSize="small" />
+                      <EditOutlinedIcon fontSize="small" />
                     </IconButton>
                     <IconButton onClick={() => handleDelete(row.id)} sx={{ color: 'var(--error)' }} title="Delete">
                       <DeleteOutlineIcon fontSize="small" />
@@ -254,7 +250,7 @@ function Redirects() {
         container={() => document.getElementById('frank-seo-audit-root')}
         PaperProps={{ 
           sx: { 
-            borderRadius: '16px', 
+            borderRadius: 'var(--radius)', 
             p: 1,
             bgcolor: 'var(--bg)',
             backgroundImage: 'none',
@@ -305,7 +301,7 @@ function Redirects() {
               </Select>
             </FormControl>
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
+          <DialogActions sx={{ px: 2.5, pb: 2 }}>
             <Button onClick={handleCloseDialog} sx={{ fontFamily: 'var(--sans)', textTransform: 'none', color: 'var(--text)' }}>
               Cancel
             </Button>
@@ -314,13 +310,13 @@ function Redirects() {
               variant="contained"
               disabled={submitting}
               sx={{
-                background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                background: 'var(--accent)',
                 color: '#fff',
                 fontFamily: 'var(--sans)',
                 fontWeight: 600,
                 textTransform: 'none',
                 borderRadius: '8px',
-                px: 3
+                px: 2.5
               }}
             >
               {submitting ? 'Saving...' : 'Save Rule'}
@@ -328,6 +324,27 @@ function Redirects() {
           </DialogActions>
         </form>
       </Dialog>
+
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={4000}
+        onClose={(event, reason) => reason !== 'clickaway' && setToast((prev) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+          severity="success"
+          sx={{
+            borderRadius: 'var(--radius-inner)',
+            fontFamily: 'var(--sans)',
+            fontWeight: 600,
+            boxShadow: 'none',
+            border: '1px solid color-mix(in oklab, var(--success) 25%, transparent)'
+          }}
+        >
+          {toast.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

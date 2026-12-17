@@ -1,6 +1,6 @@
 # Frank Website SEO Checker And Audit
 
-![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)
 ![WordPress](https://img.shields.io/badge/WordPress-5.8+-blue.svg)
 ![PHP](https://img.shields.io/badge/PHP-7.4+-blue.svg)
 ![License](https://img.shields.io/badge/license-GPLv2-green.svg)
@@ -114,6 +114,15 @@ Score = 100 - (Errors × 15) - (Warnings × 5) - (Notices × 2)
 *Note: The score is securely clamped between 0 and 100.*
 
 ## 📝 Changelog
+
+### 1.2.1 (2026-12-17)
+- **UI/UX Redesign**: Refreshed the admin SPA dashboard, navigation rail, and Gutenberg/editor sidebar with a cleaner editorial layout, bundled Wix Madefor typography, and synced WordPress submenu highlighting.
+- **AI SEO & Gemini Engine**: Added automatic Gemini Flash model discovery with fallback/rate-limit handling, bulk AI meta generation (`/seo-ai/bulk`), AI keyword suggestions (`/seo-ai/keywords`), and AI competitor strategy generation (`/competitor-strategy`).
+- **Robots & Meta Box**: Added a per-post SEO Robots Meta Box (`noindex` / `nofollow`), `wp_robots` integration, and `get_canonical_url` filtering.
+- **Auditor & Cron Fixes**: Enforced `checkMetaData`, `checkAltTags`, `checkBrokenLinks`, `crawlInterval`, `excludePatterns`, and `xmlSitemaps` settings during audits; added 25s cron execution budgeting, PHP 8.2+ `DOMDocument` UTF-8 compatibility, and clean deactivation hook cleanup.
+- **Granular AI Bot Blocker**: Made AI Bot Blocker opt-in by default with per-crawler controls and safe `robots.txt` sanitization.
+- **Privacy & i18n**: Added WordPress Privacy Policy content disclosure (`wp_add_privacy_policy_content`) and textdomain loading (`frank_seo_load_textdomain`).
+- **Compatibility**: Tested up to WordPress 7.1.2.
 
 ### 1.2.0 (2026-09-25)
 - **Feature (XML Sitemap Engine)**: Added high-performance XML sitemap index (`/sitemap_index.xml`) with automatic chunk pagination (100–2,000 URLs).

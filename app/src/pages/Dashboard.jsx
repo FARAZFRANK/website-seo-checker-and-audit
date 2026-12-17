@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
   Typography, 
   Paper, 
@@ -45,8 +45,12 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 
-import { getSummary, getPages, triggerScan, deletePage, bulkDeletePages, getPagesToScan, getSettings, triggerScanComplete, runCompetitorAudit, startBackgroundScan, getScanProgress } from '../api';
+import { getSummary, getPages, triggerScan, deletePage, bulkDeletePages, getPagesToScan, getSettings, triggerScanComplete, runCompetitorAudit, startBackgroundScan, getScanProgress, generateCompetitorStrategy, generateSeoMetaBulk } from '../api';
 import { useNavigate } from 'react-router-dom';
+
+// A generated strategy is worth keeping: re-running the audit used to throw it
+// away, so the owner paid for the same steps twice. Stored per competitor URL.
+const strategyStorageKey = (url) => `frank-seo-strategy:${String(url || '').trim().replace(/\/+$/, '')}`;
 
 function Dashboard() {
   const [summary, setSummary] = useState({ total_pages: 0, total_issues: 0, average_score: 0 });
@@ -146,7 +150,6 @@ function Dashboard() {
     fetchData();
 
     // Check if background scan is already running when component mounts
-    let initialPollInterval;
     const checkActiveScan = async () => {
       try {
         const progress = await getScanProgress();
@@ -164,16 +167,21 @@ function Dashboard() {
     };
     checkActiveScan();
     
-    return () => clearInterval(initialPollInterval);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
   }, []);
 
-  let pollIntervalId = null;
+  // A ref (not a local) so the interval survives re-renders and can be cleared
+  // on unmount. Previously the initial interval was never assigned/cleared and
+  // every return to the dashboard started another one.
+  const pollRef = useRef(null);
 
   const startPolling = () => {
-    if (pollIntervalId) clearInterval(pollIntervalId);
-    pollIntervalId = setInterval(async () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
       if (scanCancelledRef.current) {
-        clearInterval(pollIntervalId);
+        clearInterval(pollRef.current);
         setScanning(false);
         return;
       }
@@ -182,7 +190,7 @@ function Dashboard() {
         const progress = await getScanProgress();
         
         if (progress.status === 'idle' || progress.status === 'cancelled') {
-          clearInterval(pollIntervalId);
+          clearInterval(pollRef.current);
           if (!scanCancelledRef.current) {
             setScanStatusText(progress.status === 'cancelled' ? "Audit cancelled." : "Audit status idle.");
             setTimeout(() => setScanning(false), 2000);
@@ -191,7 +199,7 @@ function Dashboard() {
         }
 
         if (progress.status === 'completed') {
-          clearInterval(pollIntervalId);
+          clearInterval(pollRef.current);
           setScanCurrent(progress.total);
           setScanProgress(100);
           setScanStatusText("Audit complete! Updating dashboard...");
@@ -209,7 +217,7 @@ function Dashboard() {
 
       } catch (e) {
         console.error("Polling error:", e);
-        clearInterval(pollIntervalId);
+        clearInterval(pollRef.current);
         setScanStatusText("Scan connection lost. Please refresh.");
         setTimeout(() => setScanning(false), 2000);
       }
@@ -410,6 +418,87 @@ function Dashboard() {
   const [competitorResult, setCompetitorResult] = useState(null);
   const [competitorError, setCompetitorError] = useState('');
 
+  // AI strategy is opt-in and only offered when the owner stored their own key.
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [strategy, setStrategy] = useState(null);
+  const [strategyLoading, setStrategyLoading] = useState(false);
+  const [strategyError, setStrategyError] = useState('');
+
+  // Bulk AI generation for the selected pages
+  const [bulkGenerating, setBulkGenerating] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState('');
+  const [bulkAiConfirmOpen, setBulkAiConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    getSettings()
+      .then((response) => {
+        const settings = response?.settings || response || {};
+        // The key itself is never sent to the browser.
+        setHasApiKey(Boolean(settings.hasGeminiApiKey || settings.hasAiProvider));
+      })
+      .catch(() => setHasApiKey(false));
+  }, []);
+
+  const handleBulkAi = async () => {
+    if (!selectedPages.length) return;
+
+    setBulkGenerating(true);
+    setBulkMessage('');
+
+    try {
+      const response = await generateSeoMetaBulk(selectedPages);
+      const results = response?.results || [];
+      const done = results.filter((item) => item.success).length;
+      const failed = results.filter((item) => !item.success);
+      const skipped = selectedPages.length - results.length;
+
+      if (failed.length) {
+        setBulkMessage(`${done} updated, ${failed.length} failed: ${failed[0].message}`);
+      } else {
+        setBulkMessage(
+          `${done} ${done === 1 ? 'page' : 'pages'} updated.` +
+            (skipped > 0 ? ` ${skipped} left for the next run (limit ${response?.limit || 5} per run).` : '')
+        );
+      }
+    } catch (err) {
+      console.error('Bulk AI generation failed:', err);
+      setBulkMessage(err.response?.data?.message || 'Bulk generation failed.');
+    } finally {
+      setBulkGenerating(false);
+    }
+  };
+
+  const handleStrategy = async () => {
+    if (!competitorResult) return;
+    setStrategyLoading(true);
+    setStrategyError('');
+    setStrategy(null);
+    try {
+      const response = await generateCompetitorStrategy(
+        competitorResult.url,
+        competitorResult.issues,
+        summary?.average_score
+      );
+      if (response && response.success) {
+        const steps = response.steps || [];
+        setStrategy(steps);
+
+        try {
+          window.localStorage.setItem(strategyStorageKey(competitorResult.url), JSON.stringify(steps));
+        } catch (storageError) {
+          // Storage can be full or disabled; the strategy is still on screen.
+        }
+      } else {
+        setStrategyError(response?.message || 'Could not generate a strategy.');
+      }
+    } catch (err) {
+      console.error('Competitor strategy error:', err);
+      setStrategyError(err.response?.data?.message || err.message || 'Could not generate a strategy.');
+    } finally {
+      setStrategyLoading(false);
+    }
+  };
+
   const handleCompetitorAudit = async () => {
     if (!competitorUrl) return;
     
@@ -424,11 +513,23 @@ function Dashboard() {
     setAuditingCompetitor(true);
     setCompetitorError('');
     setCompetitorResult(null);
+    setStrategy(null);
+    setStrategyError('');
 
     try {
       const response = await runCompetitorAudit(competitorUrl);
       if (response && response.success) {
         setCompetitorResult(response);
+
+        // Bring back the strategy generated for this URL earlier, if any.
+        try {
+          const saved = JSON.parse(window.localStorage.getItem(strategyStorageKey(response.url)) || 'null');
+          if (Array.isArray(saved) && saved.length) {
+            setStrategy(saved);
+          }
+        } catch (storageError) {
+          // Malformed or unavailable storage: start without a strategy.
+        }
       } else {
         setCompetitorError(response?.message || 'Competitor audit failed.');
       }
@@ -444,15 +545,18 @@ function Dashboard() {
   return (
     <Box sx={{ fontFamily: 'var(--sans)' }}>
       {/* Dashboard Top Header Banner */}
-      <Box 
-        className="glass-panel"
-        sx={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center', 
-          p: 3, 
-          mb: 4,
-          borderRadius: '20px'
+      <Box
+        className="page-head"
+        sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 2,
+          pb: 2,
+          mb: 2.5,
+          borderBottom: '1px solid var(--rule)',
+          flexWrap: 'wrap',
+          rowGap: 1.5
         }}
       >
         <Box>
@@ -480,15 +584,15 @@ function Dashboard() {
             sx={{
               borderColor: 'var(--border)',
               color: 'var(--text-h)',
-              borderRadius: '12px',
-              px: 2.5,
+              borderRadius: 'var(--radius-inner)',
+              px: 2,
               py: 1.2,
               fontFamily: 'var(--sans)',
               textTransform: 'none',
               fontWeight: 600,
               '&:hover': {
                 borderColor: 'var(--primary)',
-                backgroundColor: 'rgba(99, 102, 241, 0.04)'
+                backgroundColor: 'color-mix(in oklab, var(--accent) 4%, transparent)'
               }
             }}
             startIcon={<RefreshIcon />}
@@ -513,7 +617,7 @@ function Dashboard() {
       </Box>
 
       {/* Tabs Switcher */}
-      <Box sx={{ borderBottom: '1px solid var(--border)', mb: 4 }}>
+      <Box sx={{ borderBottom: '1px solid var(--border)', mb: 2.5 }}>
         <Tabs 
           value={activeTab} 
           onChange={(e, val) => {
@@ -551,11 +655,11 @@ function Dashboard() {
         <Box 
           className="glass-panel" 
           sx={{ 
-            p: 3, 
-            mb: 4, 
-            borderRadius: '20px',
+            p: 2.5, 
+            mb: 2.5, 
+            borderRadius: 'var(--radius)',
             borderLeft: '4px solid var(--primary)',
-            background: 'var(--glass-bg)',
+            background: 'transparent',
             boxShadow: 'var(--glass-shadow)',
           }}
         >
@@ -574,7 +678,7 @@ function Dashboard() {
           </Box>
           
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box sx={{ flexGrow: 1, height: 8, bgcolor: 'rgba(99, 102, 241, 0.1)', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
+            <Box sx={{ flexGrow: 1, height: 8, bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
               <Box 
                 sx={{ 
                   height: '100%', 
@@ -598,7 +702,7 @@ function Dashboard() {
                 fontFamily: 'var(--sans)',
                 fontWeight: 600,
                 '&:hover': {
-                  bgcolor: 'rgba(239, 68, 68, 0.05)',
+                  bgcolor: 'color-mix(in oklab, var(--danger) 5%, transparent)',
                   borderColor: 'var(--error)'
                 }
               }}
@@ -610,7 +714,7 @@ function Dashboard() {
       )}
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 8, borderRadius: '20px' }}>
+        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
           <CircularProgress sx={{ color: 'var(--primary)' }} />
         </Box>
       ) : (
@@ -618,8 +722,8 @@ function Dashboard() {
           {/* Visual Glass Metrics Grid */}
           <Grid container spacing={3.5} sx={{ mb: 4.5 }}>
             <Grid item xs={12} md={4}>
-              <Box className="glass-panel metric-card-indigo" sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 2.5 }}>
-                <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(99, 102, 241, 0.08)', color: 'var(--primary)' }}>
+              <Box className="glass-panel metric-card-indigo" sx={{ p: 2.5, display: 'flex', alignItems: 'center', gap: 2.5 }}>
+                <Box className="metric-icon-bg" sx={{ bgcolor: 'color-mix(in oklab, var(--accent) 8%, transparent)', color: 'var(--primary)' }}>
                   <PageviewIcon sx={{ fontSize: 28 }} />
                 </Box>
                 <Box>
@@ -634,8 +738,8 @@ function Dashboard() {
             </Grid>
             
             <Grid item xs={12} md={4}>
-              <Box className="glass-panel metric-card-pink" sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 2.5 }}>
-                <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(236, 72, 153, 0.08)', color: 'var(--secondary)' }}>
+              <Box className="glass-panel metric-card-pink" sx={{ p: 2.5, display: 'flex', alignItems: 'center', gap: 2.5 }}>
+                <Box className="metric-icon-bg" sx={{ bgcolor: 'color-mix(in oklab, var(--accent-2) 8%, transparent)', color: 'var(--secondary)' }}>
                   <BugReportIcon sx={{ fontSize: 28 }} />
                 </Box>
                 <Box>
@@ -648,7 +752,7 @@ function Dashboard() {
                       fontWeight: 800, 
                       color: summary.total_issues > 0 ? "var(--error)" : "var(--text-h)",
                       letterSpacing: '-0.02em',
-                      textShadow: summary.total_issues > 0 ? '0 0 12px rgba(239, 68, 68, 0.15)' : 'none'
+                      textShadow: summary.total_issues > 0 ? '0 0 12px color-mix(in oklab, var(--danger) 15%, transparent)' : 'none'
                     }}
                   >
                     {summary.total_issues}
@@ -658,8 +762,8 @@ function Dashboard() {
             </Grid>
 
             <Grid item xs={12} md={4}>
-              <Box className="glass-panel metric-card-success" sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 2.5 }}>
-                <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(16, 185, 129, 0.08)', color: 'var(--success)' }}>
+              <Box className="glass-panel metric-card-success" sx={{ p: 2.5, display: 'flex', alignItems: 'center', gap: 2.5 }}>
+                <Box className="metric-icon-bg" sx={{ bgcolor: 'color-mix(in oklab, var(--success) 8%, transparent)', color: 'var(--success)' }}>
                   <SpeedIcon sx={{ fontSize: 28 }} />
                 </Box>
                 <Box>
@@ -686,14 +790,14 @@ function Dashboard() {
           <Box 
             className="glass-panel"
             sx={{ 
-              p: 2.5, 
+              p: 2, 
               mb: 3.5, 
               display: 'flex', 
-              flexDirection: { xs: 'column', md: 'row' },
+              flexWrap: 'wrap',
               justifyContent: 'space-between',
-              alignItems: { xs: 'stretch', md: 'center' },
+              alignItems: 'center',
               gap: 2,
-              borderRadius: '16px'
+              borderRadius: 'var(--radius)'
             }}
           >
             {/* Search Input Box */}
@@ -701,14 +805,14 @@ function Dashboard() {
               sx={{ 
                 display: 'flex', 
                 alignItems: 'center', 
-                bgcolor: 'rgba(255,255,255,0.06)',
+                bgcolor: 'color-mix(in oklab, var(--ink) 4%, transparent)',
                 border: '1px solid var(--border)',
-                borderRadius: '12px',
-                px: 2,
-                py: 0.8,
-                flexGrow: 1,
-                maxWidth: { md: 400 },
-                boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)'
+                borderRadius: 'var(--radius-inner)',
+                px: 1.5,
+                height: 38,
+                flex: '1 1 220px',
+                maxWidth: { md: 320 },
+                boxShadow: 'none'
               }}
             >
               <SearchIcon sx={{ color: 'var(--text)', mr: 1, fontSize: 20 }} />
@@ -747,11 +851,11 @@ function Dashboard() {
                       fontSize: '0.85rem',
                       fontWeight: 600,
                       color: 'var(--text-h)',
-                      borderRadius: '10px',
+                      borderRadius: 'var(--radius-inner)',
                       height: 38,
-                      bgcolor: postTypeFilter !== 'all' ? 'rgba(99, 102, 241, 0.06)' : 'transparent',
+                      bgcolor: postTypeFilter !== 'all' ? 'color-mix(in oklab, var(--accent) 6%, transparent)' : 'transparent',
                       '& .MuiOutlinedInput-notchedOutline': {
-                        borderColor: postTypeFilter !== 'all' ? 'rgba(99, 102, 241, 0.3)' : 'var(--border)',
+                        borderColor: postTypeFilter !== 'all' ? 'color-mix(in oklab, var(--accent) 30%, transparent)' : 'var(--border)',
                       },
                       '&:hover .MuiOutlinedInput-notchedOutline': {
                         borderColor: 'var(--primary)',
@@ -764,28 +868,29 @@ function Dashboard() {
                       }
                     }}
                     MenuProps={{
+                      container: () => document.getElementById('frank-seo-audit-root'),
                       PaperProps: {
                         sx: {
                           mt: 0.5,
-                          bgcolor: 'var(--glass-bg)',
-                          backdropFilter: 'blur(20px)',
+                          bgcolor: 'var(--paper-2)',
+                          color: 'var(--ink)',
                           border: '1px solid var(--glass-border)',
-                          boxShadow: 'var(--glass-shadow)',
-                          borderRadius: '12px',
+                          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
+                          borderRadius: 'var(--radius-inner)',
                           '& .MuiMenuItem-root': {
                             fontFamily: 'var(--sans)',
                             fontSize: '0.85rem',
                             color: 'var(--text-h)',
-                            borderRadius: '8px',
+                            borderRadius: 'var(--radius-inner)',
                             mx: 0.5,
                             '&:hover': {
-                              bgcolor: 'rgba(99, 102, 241, 0.06)',
+                              bgcolor: 'color-mix(in oklab, var(--accent) 6%, transparent)',
                             },
                             '&.Mui-selected': {
-                              bgcolor: 'rgba(99, 102, 241, 0.1)',
+                              bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)',
                               fontWeight: 700,
                               '&:hover': {
-                                bgcolor: 'rgba(99, 102, 241, 0.14)',
+                                bgcolor: 'color-mix(in oklab, var(--accent) 14%, transparent)',
                               },
                             }
                           }
@@ -814,7 +919,7 @@ function Dashboard() {
                   gap: 1,
                   '& .MuiButtonGroup-firstButton, & .MuiButtonGroup-middleButton, & .MuiButtonGroup-lastButton': {
                     border: '1px solid var(--border) !important',
-                    borderRadius: '10px !important'
+                    borderRadius: 'var(--radius-inner) !important'
                   }
                 }}
               >
@@ -839,11 +944,11 @@ function Dashboard() {
                         fontSize: '0.85rem',
                         px: 2,
                         py: 0.7,
-                        bgcolor: isActive ? 'var(--text-h)' : 'transparent',
-                        color: isActive ? 'var(--bg)' : 'var(--text)',
+                        bgcolor: isActive ? 'color-mix(in oklab, var(--accent) 14%, transparent)' : 'transparent',
+                        color: isActive ? 'var(--accent)' : 'var(--text)',
                         borderColor: 'var(--border)',
                         '&:hover': {
-                          bgcolor: isActive ? 'var(--text-h)' : 'rgba(99, 102, 241, 0.04)',
+                          bgcolor: isActive ? 'color-mix(in oklab, var(--accent) 18%, transparent)' : 'color-mix(in oklab, var(--accent) 6%, transparent)',
                           borderColor: 'var(--border)'
                         }
                       }}
@@ -860,12 +965,14 @@ function Dashboard() {
                   onClick={handleColumnMenuClick}
                   sx={{
                     ml: 1,
+                    width: 38,
+                    height: 38,
                     color: openColumnMenu ? 'var(--primary)' : 'var(--text)',
                     border: '1px solid var(--border)',
-                    borderRadius: '10px',
-                    bgcolor: openColumnMenu ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
+                    borderRadius: 'var(--radius-inner)',
+                    bgcolor: openColumnMenu ? 'color-mix(in oklab, var(--accent) 8%, transparent)' : 'transparent',
                     '&:hover': {
-                      bgcolor: 'rgba(99, 102, 241, 0.04)',
+                      bgcolor: 'color-mix(in oklab, var(--accent) 4%, transparent)',
                       borderColor: 'var(--border)'
                     }
                   }}
@@ -878,17 +985,18 @@ function Dashboard() {
                 anchorEl={anchorElColumnMenu}
                 open={openColumnMenu}
                 onClose={handleColumnMenuClose}
+                container={() => document.getElementById('frank-seo-audit-root')}
                 transformOrigin={{ horizontal: 'right', vertical: 'top' }}
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
                 PaperProps={{
                   sx: {
                     mt: 1,
-                    minWidth: 200,
-                    bgcolor: 'var(--glass-bg)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid var(--glass-border)',
-                    boxShadow: 'var(--glass-shadow)',
-                    borderRadius: '12px',
+                    minWidth: 210,
+                    bgcolor: 'var(--paper-2)',
+                    color: 'var(--ink)',
+                    border: '1px solid var(--border)',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
+                    borderRadius: 'var(--radius-inner)',
                     '& .MuiMenuItem-root': {
                       fontFamily: 'var(--sans)',
                       fontSize: '0.9rem',
@@ -938,10 +1046,10 @@ function Dashboard() {
                 display: 'flex', 
                 justifyContent: 'space-between', 
                 alignItems: 'center', 
-                borderRadius: '16px',
-                bgcolor: 'rgba(239, 68, 68, 0.03)',
-                border: '1px solid rgba(239, 68, 68, 0.2)',
-                boxShadow: '0 4px 20px 0 rgba(239, 68, 68, 0.05)',
+                borderRadius: 'var(--radius)',
+                bgcolor: 'color-mix(in oklab, var(--danger) 3%, transparent)',
+                border: '1px solid color-mix(in oklab, var(--danger) 20%, transparent)',
+                boxShadow: 'none',
                 transition: 'all 0.3s ease'
               }}
             >
@@ -950,9 +1058,36 @@ function Dashboard() {
                   {selectedPages.length} {selectedPages.length === 1 ? 'page' : 'pages'} selected
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
-                  for bulk deletion.
+                  Choose an action.
                 </Typography>
+                {bulkMessage && (
+                  <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontSize: '0.8rem' }}>
+                    {bulkMessage}
+                  </Typography>
+                )}
               </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              {hasApiKey && (
+                <Button
+                  variant="outlined"
+                  disabled={bulkGenerating}
+                  onClick={() => setBulkAiConfirmOpen(true)}
+                  sx={{
+                    textTransform: 'none',
+                    fontFamily: 'var(--sans)',
+                    fontWeight: 600,
+                    borderRadius: '10px',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-h)',
+                    boxShadow: 'none',
+                    '&:hover': { borderColor: 'var(--primary)', color: 'var(--primary)' },
+                  }}
+                >
+                  {bulkGenerating
+                    ? 'Generating…'
+                    : `✨ Generate meta (${Math.min(selectedPages.length, 5)})`}
+                </Button>
+              )}
               <Button
                 variant="contained"
                 onClick={() => { setDeleteType('bulk'); setDeleteConfirmOpen(true); }}
@@ -964,15 +1099,16 @@ function Dashboard() {
                   borderRadius: '10px',
                   bgcolor: 'var(--error)',
                   color: '#ffffff',
-                  boxShadow: '0 4px 14px 0 rgba(239, 68, 68, 0.3)',
+                  boxShadow: 'none',
                   '&:hover': {
                     bgcolor: '#dc2626',
-                    boxShadow: '0 6px 20px 0 rgba(239, 68, 68, 0.4)'
+                    boxShadow: 'none'
                   }
                 }}
               >
                 Delete Selected
               </Button>
+              </Box>
             </Box>
           )}
 
@@ -980,15 +1116,17 @@ function Dashboard() {
           <TableContainer 
             className="glass-panel custom-scrollbar" 
             sx={{ 
-              borderRadius: '20px', 
-              overflow: 'auto',
+              width: '100%',
+              maxWidth: '100%',
+              borderRadius: 'var(--radius)', 
+              overflowX: 'auto',
               boxShadow: 'var(--glass-shadow)',
               border: '1px solid var(--glass-border)'
             }}
           >
-            <Table sx={{ minWidth: 700 }}>
+            <Table sx={{ width: '100%', tableLayout: 'auto' }}>
               <TableHead>
-                <TableRow sx={{ bgcolor: 'rgba(255, 255, 255, 0.02)', borderBottom: '1px solid var(--border)' }}>
+                <TableRow sx={{ bgcolor: 'color-mix(in oklab, var(--ink) 2%, transparent)', borderBottom: '1px solid var(--border)' }}>
                   <TableCell padding="checkbox" sx={{ py: 2, pl: 2 }}>
                     <Checkbox
                       color="primary"
@@ -1008,7 +1146,7 @@ function Dashboard() {
                     />
                   </TableCell>
                   {columnVisibility.url && (
-                    <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-url" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'url'}
                         direction={orderBy === 'url' ? order : 'asc'}
@@ -1019,7 +1157,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.title && (
-                    <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-title" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'title'}
                         direction={orderBy === 'title' ? order : 'asc'}
@@ -1030,7 +1168,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.postType && (
-                    <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-postType" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'post_type'}
                         direction={orderBy === 'post_type' ? order : 'asc'}
@@ -1041,7 +1179,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.score && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-score" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'seo_score'}
                         direction={orderBy === 'seo_score' ? order : 'asc'}
@@ -1052,7 +1190,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.errors && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-errors" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'errors_count'}
                         direction={orderBy === 'errors_count' ? order : 'asc'}
@@ -1063,7 +1201,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.warnings && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-warnings" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'warnings_count'}
                         direction={orderBy === 'warnings_count' ? order : 'asc'}
@@ -1074,7 +1212,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.inboundLinks && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-inboundLinks" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'internal_links'}
                         direction={orderBy === 'internal_links' ? order : 'asc'}
@@ -1085,7 +1223,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.outboundLinks && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-outboundLinks" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'external_links'}
                         direction={orderBy === 'external_links' ? order : 'asc'}
@@ -1096,7 +1234,7 @@ function Dashboard() {
                     </TableCell>
                   )}
                   {columnVisibility.createdDate && (
-                    <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
+                    <TableCell className="dcol-createdDate" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)', py: 2 }}>
                       <TableSortLabel
                         active={orderBy === 'post_date'}
                         direction={orderBy === 'post_date' ? order : 'asc'}
@@ -1126,9 +1264,9 @@ function Dashboard() {
                           borderBottom: '1px solid var(--border)', 
                           '&:last-child': { borderBottom: 0 },
                           '&.Mui-selected': {
-                            bgcolor: 'rgba(99, 102, 241, 0.04) !important',
+                            bgcolor: 'color-mix(in oklab, var(--accent) 4%, transparent) !important',
                             '&:hover': {
-                              bgcolor: 'rgba(99, 102, 241, 0.08) !important',
+                              bgcolor: 'color-mix(in oklab, var(--accent) 8%, transparent) !important',
                             }
                           }
                         }}
@@ -1149,7 +1287,7 @@ function Dashboard() {
                           />
                         </TableCell>
                         {columnVisibility.url && (
-                          <TableCell sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', py: 2 }}>
+                          <TableCell className="dcol-url" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', py: 2 }}>
                             <a 
                               href={row.url} 
                               target="_blank" 
@@ -1162,17 +1300,17 @@ function Dashboard() {
                           </TableCell>
                         )}
                         {columnVisibility.title && (
-                          <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text-h)', py: 2 }}>{row.title || <span style={{ opacity: 0.5 }}>Untitled Page</span>}</TableCell>
+                          <TableCell className="dcol-title" sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text-h)', py: 2 }}>{row.title || <span style={{ opacity: 0.5 }}>Untitled Page</span>}</TableCell>
                         )}
                         {columnVisibility.postType && (
-                          <TableCell sx={{ py: 2 }}>
+                          <TableCell className="dcol-postType" sx={{ py: 2 }}>
                             <span 
                               style={{
                                 background: row.post_type === 'page' 
-                                  ? 'rgba(99, 102, 241, 0.1)' 
+                                  ? 'color-mix(in oklab, var(--accent) 10%, transparent)' 
                                   : row.post_type === 'post'
-                                  ? 'rgba(16, 185, 129, 0.1)'
-                                  : 'rgba(236, 72, 153, 0.1)',
+                                  ? 'color-mix(in oklab, var(--success) 10%, transparent)'
+                                  : 'color-mix(in oklab, var(--accent-2) 10%, transparent)',
                                 color: row.post_type === 'page' 
                                   ? 'var(--primary)' 
                                   : row.post_type === 'post'
@@ -1182,15 +1320,15 @@ function Dashboard() {
                                 padding: '4px 10px',
                                 borderRadius: '8px',
                                 fontSize: '0.72rem',
-                                textTransform: 'uppercase',
+                                textTransform: 'none',
                                 letterSpacing: '0.5px',
                                 display: 'inline-block',
                                 border: `1px solid ${
                                   row.post_type === 'page' 
-                                    ? 'rgba(99, 102, 241, 0.2)' 
+                                    ? 'color-mix(in oklab, var(--accent) 20%, transparent)' 
                                     : row.post_type === 'post'
-                                    ? 'rgba(16, 185, 129, 0.2)'
-                                    : 'rgba(236, 72, 153, 0.2)'
+                                    ? 'color-mix(in oklab, var(--success) 20%, transparent)'
+                                    : 'color-mix(in oklab, var(--accent-2) 20%, transparent)'
                                 }`
                               }}
                             >
@@ -1199,14 +1337,14 @@ function Dashboard() {
                           </TableCell>
                         )}
                         {columnVisibility.score && (
-                          <TableCell align="center" sx={{ py: 2 }}>
+                          <TableCell className="dcol-score" align="center" sx={{ py: 2 }}>
                             <span 
                               style={{
-                                background: `linear-gradient(135deg, ${getScoreColor(row.seo_score)}f0 0%, ${getScoreColor(row.seo_score)}b0 100%)`,
+                                background: `${getScoreColor(row.seo_score)}`,
                                 color: '#ffffff',
                                 fontWeight: 700,
                                 padding: '4px 12px',
-                                borderRadius: '20px',
+                                borderRadius: 'var(--radius)',
                                 fontSize: '0.85rem',
                                 display: 'inline-block',
                                 boxShadow: `0 3px 10px 0 ${getScoreColor(row.seo_score)}30`,
@@ -1218,27 +1356,27 @@ function Dashboard() {
                           </TableCell>
                         )}
                         {columnVisibility.errors && (
-                          <TableCell align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: row.errors_count > 0 ? 'var(--error)' : 'var(--text)', py: 2 }}>
+                          <TableCell className="dcol-errors" align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: row.errors_count > 0 ? 'var(--error)' : 'var(--text)', py: 2 }}>
                             {row.errors_count}
                           </TableCell>
                         )}
                         {columnVisibility.warnings && (
-                          <TableCell align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: row.warnings_count > 0 ? 'var(--warning)' : 'var(--text)', py: 2 }}>
+                          <TableCell className="dcol-warnings" align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: row.warnings_count > 0 ? 'var(--warning)' : 'var(--text)', py: 2 }}>
                             {row.warnings_count}
                           </TableCell>
                         )}
                         {columnVisibility.inboundLinks && (
-                          <TableCell align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text)', py: 2 }}>
+                          <TableCell className="dcol-inboundLinks" align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text)', py: 2 }}>
                             {row.internal_links || 0}
                           </TableCell>
                         )}
                         {columnVisibility.outboundLinks && (
-                          <TableCell align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text)', py: 2 }}>
+                          <TableCell className="dcol-outboundLinks" align="center" sx={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text)', py: 2 }}>
                             {row.external_links || 0}
                           </TableCell>
                         )}
                         {columnVisibility.createdDate && (
-                          <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text)', py: 2, whiteSpace: 'nowrap' }}>
+                          <TableCell className="dcol-createdDate" align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text)', py: 2, whiteSpace: 'nowrap' }}>
                             {row.post_date ? new Date(row.post_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
                           </TableCell>
                         )}
@@ -1249,17 +1387,19 @@ function Dashboard() {
                               variant="outlined" 
                               onClick={() => navigate(`/page/${row.page_id}`)}
                               sx={{
-                                borderRadius: '8px',
+                                borderRadius: 'var(--radius-inner)',
                                 textTransform: 'none',
                                 fontFamily: 'var(--sans)',
                                 fontWeight: 600,
+                                whiteSpace: 'nowrap',
+                                px: 1.25,
                                 borderColor: 'var(--border)',
                                 color: 'var(--text)',
                                 '&:hover': {
                                   borderColor: 'var(--primary)',
                                   color: 'var(--primary)',
-                                  backgroundColor: 'rgba(99, 102, 241, 0.04)',
-                                  boxShadow: '0 0 10px rgba(99, 102, 241, 0.1)'
+                                  backgroundColor: 'color-mix(in oklab, var(--accent) 4%, transparent)',
+                                  boxShadow: '0 0 10px color-mix(in oklab, var(--accent) 10%, transparent)'
                                 }
                               }}
                             >
@@ -1271,12 +1411,12 @@ function Dashboard() {
                                 onClick={() => { setTargetId(row.page_id); setDeleteType('single'); setDeleteConfirmOpen(true); }}
                                 sx={{
                                   color: 'var(--text)',
-                                  borderRadius: '8px',
+                                  borderRadius: 'var(--radius-inner)',
                                   border: '1px solid var(--border)',
                                   '&:hover': {
                                     color: 'var(--error)',
-                                    borderColor: 'rgba(239, 68, 68, 0.2)',
-                                    backgroundColor: 'rgba(239, 68, 68, 0.04)'
+                                    borderColor: 'color-mix(in oklab, var(--danger) 20%, transparent)',
+                                    backgroundColor: 'color-mix(in oklab, var(--danger) 4%, transparent)'
                                   }
                                 }}
                               >
@@ -1290,7 +1430,7 @@ function Dashboard() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                    <TableCell colSpan={10} align="center" sx={{ py: 6 }}>
                       <Typography color="var(--text)" sx={{ fontFamily: 'var(--sans)' }}>
                         {pages.length === 0 
                           ? "No pages audited yet. Click 'Run Global Audit' to kick off your first analysis!"
@@ -1345,14 +1485,14 @@ function Dashboard() {
       {/* Competitor Analysis Tab View */}
       {activeTab === 'competitor-analysis' && (
         <Box>
-          <Grid container spacing={4}>
+          <Grid container spacing={3}>
             {/* Input Card */}
             <Grid item xs={12}>
-              <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
+              <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-h)', mb: 1.5, fontFamily: 'var(--sans)' }}>
                   Analyze Competitor Page
                 </Typography>
-                <Typography variant="body2" sx={{ color: 'var(--text)', opacity: 0.8, mb: 3, fontFamily: 'var(--sans)' }}>
+                <Typography variant="body2" sx={{ color: 'var(--text)', opacity: 0.8, mb: 2.5, fontFamily: 'var(--sans)' }}>
                   Enter the full URL of a competitor's page to run a live SEO check and compare it side-by-side with your own site's performance.
                 </Typography>
                 
@@ -1366,10 +1506,10 @@ function Dashboard() {
                     helperText={competitorError}
                     sx={{
                       '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
+                        borderRadius: 'var(--radius-inner)',
                         fontFamily: 'var(--sans)',
                         fontSize: '0.95rem',
-                        backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                        backgroundColor: 'color-mix(in oklab, var(--ink) 2%, transparent)',
                         '& fieldset': { borderColor: 'var(--border)' },
                         '&:hover fieldset': { borderColor: 'var(--primary)' },
                         '&.Mui-focused fieldset': { borderColor: 'var(--primary)', borderWidth: '1px' }
@@ -1384,10 +1524,11 @@ function Dashboard() {
                     disabled={auditingCompetitor || !competitorUrl}
                     startIcon={auditingCompetitor ? <CircularProgress size={18} color="inherit" /> : <PlayArrowIcon />}
                     sx={{
-                      px: 4,
+                      px: 3,
                       py: 1.5,
+                      flexShrink: 0,
                       fontFamily: 'var(--sans)',
-                      borderRadius: '12px',
+                      borderRadius: 'var(--radius-inner)',
                       textTransform: 'none',
                       fontWeight: 600,
                       whiteSpace: 'nowrap'
@@ -1408,19 +1549,20 @@ function Dashboard() {
               <>
                 {/* Score Cards Side-by-Side */}
                 <Grid item xs={12} md={6}>
-                  <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', height: '100%' }}>
-                    <Typography variant="subtitle2" sx={{ color: 'var(--primary)', fontWeight: 700, mb: 1, fontFamily: 'var(--sans)', textTransform: 'uppercase' }}>
+                  <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', height: '100%' }}>
+                    <Typography variant="subtitle2" sx={{ color: 'var(--primary)', fontWeight: 700, mb: 1, fontFamily: 'var(--sans)', textTransform: 'none' }}>
                       Your Site Average
                     </Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: 'var(--text-h)', mb: 3, fontFamily: 'var(--sans)' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 800, color: 'var(--text-h)', mb: 2.5, fontFamily: 'var(--sans)' }}>
                       Performance Scorecard
                     </Typography>
                     
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 4 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mb: 2.5 }}>
                       <Box 
                         sx={{ 
                           width: 90, 
                           height: 90, 
+                          flexShrink: 0,
                           borderRadius: '50%', 
                           border: `6px solid ${getScoreColor(summary.average_score)}`, 
                           display: 'flex', 
@@ -1446,19 +1588,19 @@ function Dashboard() {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', pb: 1 }}>
                         <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>Average Errors</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--error)', fontFamily: 'var(--sans)' }}>
-                          {pages.length ? (pages.reduce((acc, p) => acc + (p.errors_count || 0), 0) / pages.length).toFixed(1) : 0}
+                          {pages.length ? (pages.reduce((acc, p) => acc + Number(p.errors_count || 0), 0) / pages.length).toFixed(1) : 0}
                         </Typography>
                       </Box>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', pb: 1 }}>
                         <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>Average Warnings</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--warning)', fontFamily: 'var(--sans)' }}>
-                          {pages.length ? (pages.reduce((acc, p) => acc + (p.warnings_count || 0), 0) / pages.length).toFixed(1) : 0}
+                          {pages.length ? (pages.reduce((acc, p) => acc + Number(p.warnings_count || 0), 0) / pages.length).toFixed(1) : 0}
                         </Typography>
                       </Box>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', pb: 1 }}>
                         <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>Average Notices</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--text-h)', fontFamily: 'var(--sans)' }}>
-                          {pages.length ? (pages.reduce((acc, p) => acc + (p.notices_count || 0), 0) / pages.length).toFixed(1) : 0}
+                          {pages.length ? (pages.reduce((acc, p) => acc + Number(p.notices_count || 0), 0) / pages.length).toFixed(1) : 0}
                         </Typography>
                       </Box>
                     </Box>
@@ -1466,19 +1608,20 @@ function Dashboard() {
                 </Grid>
 
                 <Grid item xs={12} md={6}>
-                  <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', height: '100%' }}>
-                    <Typography variant="subtitle2" sx={{ color: 'var(--secondary)', fontWeight: 700, mb: 1, fontFamily: 'var(--sans)', textTransform: 'uppercase' }}>
+                  <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', height: '100%' }}>
+                    <Typography variant="subtitle2" sx={{ color: 'var(--secondary)', fontWeight: 700, mb: 1, fontFamily: 'var(--sans)', textTransform: 'none' }}>
                       Competitor Page
                     </Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: 'var(--text-h)', mb: 3, fontFamily: 'var(--sans)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={competitorResult.url}>
+                    <Typography variant="h5" sx={{ fontWeight: 800, color: 'var(--text-h)', mb: 2.5, fontFamily: 'var(--sans)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={competitorResult.url}>
                       {competitorResult.url}
                     </Typography>
                     
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 4 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mb: 2.5 }}>
                       <Box 
                         sx={{ 
                           width: 90, 
                           height: 90, 
+                          flexShrink: 0,
                           borderRadius: '50%', 
                           border: `6px solid ${getScoreColor(competitorResult.seo_score)}`, 
                           display: 'flex', 
@@ -1527,10 +1670,66 @@ function Dashboard() {
 
                 {/* Competitor Page Issues Details */}
                 <Grid item xs={12}>
-                  <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-h)', mb: 3, fontFamily: 'var(--sans)' }}>
-                      Competitor SEO Audit Log & Beat-Them Strategy
-                    </Typography>
+                  <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2.5 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--text-h)', fontFamily: 'var(--sans)', m: 0 }}>
+                        Competitor SEO Audit Log & Beat-Them Strategy
+                      </Typography>
+                      {hasApiKey && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={strategyLoading}
+                          onClick={handleStrategy}
+                          sx={{
+                            ml: { md: 'auto' },
+                            borderRadius: 'var(--radius-inner)',
+                            textTransform: 'none',
+                            fontFamily: 'var(--sans)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--text-h)',
+                            '&:hover': { borderColor: 'var(--primary)', color: 'var(--primary)' },
+                          }}
+                        >
+                          {strategyLoading ? 'Thinking…' : '✨ Generate AI strategy'}
+                        </Button>
+                      )}
+                    </Box>
+
+                    {strategyError && (
+                      <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.85rem', color: 'var(--error)', mb: 2 }}>
+                        {strategyError}
+                      </Typography>
+                    )}
+
+                    {strategy && (
+                      <Box sx={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-inner)', p: 2, mb: 2.5 }}>
+                        {strategy.map((step, i) => (
+                          <Box
+                            key={i}
+                            sx={{
+                              display: 'flex',
+                              gap: 1.5,
+                              py: 1,
+                              borderBottom: i < strategy.length - 1 ? '1px solid var(--border)' : 'none',
+                            }}
+                          >
+                            <Typography sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--primary)', fontSize: '0.8rem', minWidth: 18 }}>
+                              {i + 1}
+                            </Typography>
+                            <Box>
+                              <Typography sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', fontSize: '0.9rem' }}>
+                                {step.title}
+                                <span style={{ opacity: 0.55, fontWeight: 500 }}> — {step.impact} impact</span>
+                              </Typography>
+                              <Typography sx={{ fontFamily: 'var(--sans)', color: 'var(--text)', fontSize: '0.85rem', lineHeight: 1.5, mt: 0.25 }}>
+                                {step.action}
+                              </Typography>
+                            </Box>
+                          </Box>
+                        ))}
+                      </Box>
+                    )}
 
                     {competitorResult.issues && competitorResult.issues.length > 0 ? (
                       <TableContainer>
@@ -1582,14 +1781,14 @@ function Dashboard() {
                                         color: issue.severity === 'Error' ? 'var(--error)' : issue.severity === 'Warning' ? 'var(--warning)' : 'var(--text)',
                                         fontWeight: 700,
                                         fontSize: '0.8rem',
-                                        textTransform: 'uppercase'
+                                        textTransform: 'none'
                                       }}
                                     >
                                       {issue.severity || 'Notice'}
                                     </span>
                                   </TableCell>
                                   <TableCell sx={{ fontFamily: 'var(--sans)', color: 'var(--text)' }}>
-                                    {issue.details}
+                                    {String(issue.details || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&')}
                                   </TableCell>
                                   <TableCell sx={{ fontFamily: 'var(--sans)', color: 'var(--primary)', fontWeight: 500, fontStyle: 'italic' }}>
                                     💡 {strategy}
@@ -1623,7 +1822,7 @@ function Dashboard() {
         PaperProps={{
           sx: {
             bgcolor: 'var(--bg)',
-            borderRadius: '20px',
+            borderRadius: 'var(--radius)',
             border: '1px solid var(--border)',
             boxShadow: 'var(--glass-shadow)',
             maxWidth: '440px',
@@ -1633,7 +1832,7 @@ function Dashboard() {
         slotProps={{
           backdrop: {
             sx: {
-              backdropFilter: 'blur(4px)',
+              
               backgroundColor: 'rgba(15, 23, 42, 0.3)'
             }
           }
@@ -1665,7 +1864,7 @@ function Dashboard() {
             }
           </DialogContentText>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, gap: 1.5 }}>
+        <DialogActions sx={{ px: 2.5, pb: 2, gap: 1.5 }}>
           <Button 
             onClick={() => setDeleteConfirmOpen(false)}
             sx={{
@@ -1676,7 +1875,7 @@ function Dashboard() {
               borderRadius: '8px',
               px: 2,
               '&:hover': {
-                bgcolor: 'rgba(255,255,255,0.06)'
+                bgcolor: 'color-mix(in oklab, var(--ink) 6%, transparent)'
               }
             }}
           >
@@ -1694,13 +1893,80 @@ function Dashboard() {
               bgcolor: 'var(--error)',
               color: '#ffffff',
               borderRadius: '8px',
-              px: 2.5,
+              px: 2,
               '&:hover': {
                 bgcolor: '#dc2626'
               }
             }}
           >
             Confirm Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Bulk AI Meta Generation Confirmation Dialog */}
+      <Dialog
+        open={bulkAiConfirmOpen}
+        onClose={() => setBulkAiConfirmOpen(false)}
+        container={() => document.getElementById('frank-seo-audit-root')}
+        PaperProps={{
+          sx: {
+            bgcolor: 'var(--paper-2)',
+            borderRadius: 'var(--radius)',
+            border: '1px solid var(--border)',
+            boxShadow: 'var(--glass-shadow)',
+            maxWidth: '440px',
+            p: 1.5
+          }
+        }}
+        slotProps={{
+          backdrop: {
+            sx: {
+              backgroundColor: 'rgba(15, 23, 42, 0.3)'
+            }
+          }
+        }}
+      >
+        <DialogTitle
+          sx={{
+            fontFamily: 'var(--sans)',
+            fontWeight: 800,
+            color: 'var(--text-h)',
+            fontSize: '1.2rem',
+            pb: 1
+          }}
+        >
+          Generate AI Meta Tags
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText
+            sx={{
+              fontFamily: 'var(--sans)',
+              color: 'var(--text)',
+              fontSize: '0.92rem',
+              lineHeight: 1.6
+            }}
+          >
+            {`Generate and save SEO titles and meta descriptions for up to ${Math.min(selectedPages.length, 5)} selected ${Math.min(selectedPages.length, 5) === 1 ? 'page' : 'pages'}? This sends one request per page (max 5 per run) to your configured AI provider.`}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 2.5, pb: 2, gap: 1.5 }}>
+          <Button
+            onClick={() => setBulkAiConfirmOpen(false)}
+            sx={{ textTransform: 'none', fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text)' }}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              setBulkAiConfirmOpen(false);
+              handleBulkAi();
+            }}
+            variant="contained"
+            autoFocus
+            sx={{ textTransform: 'none', fontFamily: 'var(--sans)', fontWeight: 600 }}
+          >
+            Generate Meta
           </Button>
         </DialogActions>
       </Dialog>

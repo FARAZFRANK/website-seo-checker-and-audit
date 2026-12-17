@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Typography, Tabs, Tab, Accordion, AccordionSummary, AccordionDetails, Button, Link } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import DashboardIcon from '@mui/icons-material/Dashboard';
 import HistoryIcon from '@mui/icons-material/History';
 import SwapCallsIcon from '@mui/icons-material/SwapCalls';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
@@ -40,8 +39,8 @@ function HowToUse() {
 
   const accordionStyle = {
     mb: 2, 
-    background: 'var(--glass-bg)', 
-    backdropFilter: 'blur(10px)', 
+    background: 'transparent', 
+    
     border: '1px solid var(--border)', 
     borderRadius: '12px !important', 
     boxShadow: 'none', 
@@ -49,10 +48,10 @@ function HowToUse() {
   };
 
   return (
-    <Box sx={{ maxWidth: 1000, margin: '0 auto', fontFamily: 'var(--sans)' }}>
-      <Box sx={{ mb: 4 }}>
+    <Box sx={{ fontFamily: 'var(--sans)' }}>
+      <Box className="page-head" sx={{ display: 'block' }}>
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, color: 'var(--text-h)', fontFamily: 'var(--sans)' }}>
-          How To Use Frank SEO 🚀
+          How To Use Frank SEO
         </Typography>
         <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
           Welcome to your complete, easy-to-understand guide for Frank SEO. We've broken down every feature so you can get the best rankings on Google without needing technical knowledge!
@@ -65,19 +64,24 @@ function HowToUse() {
           onChange={handleChange} 
           variant="scrollable"
           scrollButtons="auto"
+          textColor="inherit"
+          indicatorColor="primary"
           sx={{
-            '& .MuiTab-root': { color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 600, textTransform: 'none', fontSize: '1rem' },
-            '& .Mui-selected': { color: 'var(--primary) !important' },
-            '& .MuiTabs-indicator': { backgroundColor: 'var(--primary)' }
+            '& .MuiTab-root': {
+              minWidth: 'auto',
+              px: 1.75,
+              textTransform: 'none',
+              fontWeight: 600
+            }
           }}
         >
-          <Tab icon={<DashboardIcon />} iconPosition="start" label="Dashboard" />
-          <Tab icon={<HistoryIcon />} iconPosition="start" label="Audit History" />
-          <Tab icon={<SwapCallsIcon />} iconPosition="start" label="Redirects" />
-          <Tab icon={<ReportProblemIcon />} iconPosition="start" label="404 Monitor" />
-          <Tab icon={<AccountTreeIcon />} iconPosition="start" label="XML Sitemap" />
-          <Tab icon={<SettingsIcon />} iconPosition="start" label="Settings" />
-          <Tab icon={<ContactSupportIcon />} iconPosition="start" label="Support" />
+          <Tab label="Dashboard" />
+          <Tab label="Audit history" />
+          <Tab label="Redirects" />
+          <Tab label="404 monitor" />
+          <Tab label="XML sitemap" />
+          <Tab label="Settings" />
+          <Tab label="Support" />
         </Tabs>
       </Box>
 
@@ -98,9 +102,9 @@ function HowToUse() {
             </Typography>
             <Typography variant="body1" paragraph><strong>How to use the options:</strong></Typography>
             <ul>
-              <li style={{ marginBottom: '10px' }}><strong>Target URL:</strong> Paste the link of YOUR page that you want to rank higher.</li>
-              <li style={{ marginBottom: '10px' }}><strong>Competitor URL:</strong> Go to Google, search for your keyword, copy the link of the #1 result, and paste it here.</li>
-              <li style={{ marginBottom: '10px' }}><strong>Focus Keyword:</strong> The exact search term you are trying to win (e.g., "best pizza in New York").</li>
+              <li style={{ marginBottom: '10px' }}><strong>Competitor URL:</strong> Go to Google, search for your keyword, copy the link of the competitor page, and paste it into the URL box in the <strong>Competitor Analysis</strong> tab.</li>
+              <li style={{ marginBottom: '10px' }}><strong>Start Comparison:</strong> Audits the competitor page live and compares its SEO score and issues against your site average.</li>
+              <li style={{ marginBottom: '10px' }}><strong>AI Action Plan:</strong> Once an AI provider is configured, click <strong>Generate AI strategy</strong> for prioritized steps to outrank that page.</li>
             </ul>
             <Typography variant="body1">
               <strong>Usecase:</strong> Use this whenever you write a new blog post or if you have an old page that is stuck on page 2 of Google and refuses to climb higher.
@@ -123,7 +127,7 @@ function HowToUse() {
             <ul>
               <li style={{ marginBottom: '10px' }}><strong>Focus Keyword:</strong> Type the word you want to rank for. The sidebar will instantly check your text and tell you if you've used the word enough times.</li>
               <li style={{ marginBottom: '10px' }}><strong>AI Generate Button (✨):</strong> Don't know how to write a catchy title? Click this button! The AI will read your whole post and write a perfect, click-worthy SEO Title and Description for you.</li>
-              <li style={{ marginBottom: '10px' }}><strong>Social Media (OpenGraph):</strong> Want your link to look different when shared on Facebook or Twitter? You can override the title, description, and even upload a custom share image here.</li>
+              <li style={{ marginBottom: '10px' }}><strong>Social Media (OpenGraph):</strong> Want your link to look different when shared on Facebook or X? You can override the social title, social description, and paste a custom Social Image URL here.</li>
               <li style={{ marginBottom: '10px' }}><strong>Advanced Schema Builder:</strong> Paste raw JSON-LD here for recipes, courses, or events. Frank SEO also automatically detects your FAQ blocks (Yoast/RankMath) and turns them into Google FAQ snippets automatically!</li>
               <li style={{ marginBottom: '10px' }}><strong>Index vs NoIndex Toggle:</strong> Leave this on "Index" so Google can find your page. Only turn it to "NoIndex" if it's a private page (like a Thank You page or login screen) that you want to hide from search engines.</li>
             </ul>
@@ -183,7 +187,7 @@ function HowToUse() {
             <Typography variant="body1" paragraph><strong>Included Premium Features:</strong></Typography>
             <ul>
               <li style={{ marginBottom: '10px' }}><strong>Google Analytics 4 & Search Console:</strong> Paste your measurement ID in Settings, and Frank SEO automatically injects the exact verification and tracking codes securely into your website header. No coding required.</li>
-              <li style={{ marginBottom: '10px' }}><strong>AI Bot Blocker (Anti-Scraping):</strong> Turn this on to automatically add special rules to your <code>robots.txt</code> file that stop AI companies (like OpenAI and Anthropic) from scraping your content to train their AI models.</li>
+              <li style={{ marginBottom: '10px' }}><strong>AI crawler rules:</strong> Optionally add disallow rules to your <code>robots.txt</code> file to control which AI training crawlers and answer bots can access your content.</li>
               <li style={{ marginBottom: '10px' }}><strong>Auto-Redirects on Slug Change:</strong> Never lose traffic again! If you edit an old blog post and accidentally change its link (slug), Frank SEO automatically creates a 301 Permanent Redirect behind the scenes from the old link to the new link.</li>
               <li style={{ marginBottom: '10px' }}><strong>SEO Breadcrumbs:</strong> You can place the shortcode <code>[frank_seo_breadcrumbs]</code> anywhere on your pages to output a beautiful, Google-friendly breadcrumb trail with full Schema.org JSON-LD markup attached.</li>
             </ul>
@@ -199,20 +203,20 @@ function HowToUse() {
           <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <HistoryIcon sx={{ color: 'var(--text-h)' }} />
-              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>Viewing Your Past SEO Scans</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>Viewing Audit Status Changes</Typography>
             </Box>
           </AccordionSummary>
           <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
             <Typography variant="body1" paragraph>
-              <strong>What it does:</strong> This tab saves a record of every time the plugin scanned your website for SEO errors.
+              <strong>What it does:</strong> Keeps a chronological ledger of SEO issue workflow transitions (such as marking an issue Ignored or Fixed, or reopening it).
             </Typography>
-            <Typography variant="body1" paragraph><strong>What the options mean:</strong></Typography>
+            <Typography variant="body1" paragraph><strong>What each row shows:</strong></Typography>
             <ul>
-              <li style={{ marginBottom: '10px' }}><strong>View Details Button:</strong> Click this to open the exact report from that specific day. It will show you exactly which pages were broken or missing titles on that date.</li>
-              <li style={{ marginBottom: '10px' }}><strong>Delete Button:</strong> Removes old scans to keep your database clean.</li>
+              <li style={{ marginBottom: '10px' }}><strong>Page &amp; Issue Type:</strong> Identifies the audited post and the exact SEO check that changed status.</li>
+              <li style={{ marginBottom: '10px' }}><strong>Transition &amp; Timestamp:</strong> Shows the previous and next status values along with when the change occurred.</li>
             </ul>
             <Typography variant="body1">
-              <strong>Usecase:</strong> Imagine your website traffic suddenly drops today. You can come to the Audit History, open yesterday's scan, and compare it to last month's scan to see if any critical SEO errors (like broken links) recently appeared on your site!
+              <strong>Usecase:</strong> Keep track of which SEO issues your team resolved or intentionally suppressed during site updates.
             </Typography>
           </AccordionDetails>
         </Accordion>
@@ -358,12 +362,12 @@ function HowToUse() {
               <strong>What it does:</strong> This is the engine room. It controls how the plugin scans your website and connects to artificial intelligence.
             </Typography>
             
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: 'var(--text-h)' }}>1. API Integrations</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: 'var(--text-h)' }}>1. API Integrations</Typography>
             <Typography variant="body2" paragraph>
               <strong>Google Gemini API Key:</strong> The plugin needs this "key" to unlock its AI powers (like generating titles or analyzing competitors). You can generate a free key from Google AI Studio and paste it here. It is kept completely secure.
             </Typography>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: 'var(--text-h)' }}>2. Automation & Emails</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: 'var(--text-h)' }}>2. Automation & Emails</Typography>
             <Typography variant="body2" paragraph>
               <strong>Background Audits:</strong> You can tell the plugin to scan your entire website automatically (Daily, Weekly, or Monthly) while you sleep. Monthly is recommended for most websites so it doesn't slow down your server.
             </Typography>
@@ -371,7 +375,7 @@ function HowToUse() {
               <strong>Email Reports:</strong> If you turn this on, the plugin will email you a beautiful PDF-like summary report whenever a scan finishes, telling you your SEO score and what needs fixing.
             </Typography>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: 'var(--text-h)' }}>3. Crawl Settings</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: 'var(--text-h)' }}>3. Crawl Settings</Typography>
             <Typography variant="body2" paragraph>
               <strong>Max Crawl Depth:</strong> How many "clicks" deep the scanner should go when checking your website. Leaving it at 3 means it checks your homepage, pages linked from your homepage, and pages linked from those pages.
             </Typography>
@@ -379,17 +383,17 @@ function HowToUse() {
               <strong>Crawl Delay (Seconds):</strong> If you have a very cheap or slow web host, scanning hundreds of pages fast might crash your site. Increasing this delay makes the scanner wait a few seconds between checking each page, keeping your site fast and safe.
             </Typography>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: 'var(--text-h)' }}>4. Link Analytics (Exclusions)</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: 'var(--text-h)' }}>4. Link Analytics (Exclusions)</Typography>
             <Typography variant="body2" paragraph>
               <strong>Exclude Menus / Footers / Sidebars:</strong> When the auditor checks your page for broken links, you can tell it to ignore links inside your header menus, footers, and sidebars so it focuses strictly on the main content of your article.
             </Typography>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: 'var(--text-h)' }}>5. Global Features Integration</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: 'var(--text-h)' }}>5. Global Features Integration</Typography>
             <Typography variant="body2" paragraph>
               <strong>Toggle Major Features:</strong> If you use another plugin for a specific task (like WooCommerce SEO or Local Business Schema) and don't want Frank SEO to handle it, you can individually turn off those features here to prevent conflicts. By default, everything is enabled so you don't need any other plugins.
             </Typography>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 3, mb: 1, color: '#ef4444' }}>6. Danger Zone</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 1, color: '#ef4444' }}>6. Danger Zone</Typography>
             <Typography variant="body2" paragraph>
               <strong>Completely Reset Plugin Data:</strong> If you ever want to wipe the slate clean, clicking the red reset button at the bottom of the Settings page will delete all audit history, 404 logs, redirects, purge XML sitemap transient caches, and restore clean defaults. This cannot be undone.
             </Typography>
@@ -412,7 +416,7 @@ function HowToUse() {
             <Typography variant="body1" paragraph>
               <strong>Having a problem?</strong> If you face any issues or bugs with the plugin, please create a support thread on the official WordPress repository so we can help you out:
             </Typography>
-            <Box sx={{ mb: 3 }}>
+            <Box sx={{ mb: 2.5 }}>
               <Link href="https://wordpress.org/support/plugin/frank-website-seo-checker-and-audit/" target="_blank" rel="noopener noreferrer" sx={{ color: 'var(--primary)', fontWeight: 'bold' }}>
                 Create a Support Thread on WordPress.org
               </Link>

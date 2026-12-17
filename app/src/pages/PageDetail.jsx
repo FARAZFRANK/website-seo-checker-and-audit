@@ -26,6 +26,7 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import EditNoteIcon from '@mui/icons-material/EditNote';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getPageDetails, updateIssueStatus, triggerScan } from '../api';
 
@@ -86,6 +87,10 @@ function PageDetail() {
     setUpdating(null);
   };
 
+  const formatIssueType = (type) => (
+    type ? String(type).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'General Audit Check'
+  );
+
   const getScoreColor = (score) => {
     if (score >= 90) return 'var(--success)';
     if (score >= 70) return 'var(--warning)';
@@ -93,15 +98,17 @@ function PageDetail() {
   };
 
   const getStatusBadge = (code) => {
-    let bgColor = 'rgba(239, 68, 68, 0.12)';
-    let color = 'var(--error)';
-    let border = 'rgba(239, 68, 68, 0.2)';
-    let text = code === 0 || code === null ? 'Timeout/Error' : code;
+    // Unknown is neutral: the probe could not run, the link is not necessarily bad.
+    const unknown = code === null || code === undefined || code === 0 || code === '';
+    let bgColor = unknown ? 'rgba(100, 116, 139, 0.10)' : 'color-mix(in oklab, var(--danger) 12%, transparent)';
+    let color = unknown ? 'var(--muted)' : 'var(--error)';
+    let border = unknown ? 'rgba(100, 116, 139, 0.20)' : 'color-mix(in oklab, var(--danger) 20%, transparent)';
+    let text = unknown ? 'Not checked' : code;
 
     if (code >= 200 && code < 300) {
-      bgColor = 'rgba(16, 185, 129, 0.12)';
+      bgColor = 'color-mix(in oklab, var(--success) 12%, transparent)';
       color = 'var(--success)';
-      border = 'rgba(16, 185, 129, 0.2)';
+      border = 'color-mix(in oklab, var(--success) 20%, transparent)';
     } else if (code >= 300 && code < 400) {
       bgColor = 'rgba(245, 158, 11, 0.12)';
       color = 'var(--warning)';
@@ -142,7 +149,7 @@ function PageDetail() {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 8, minHeight: '50vh' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, minHeight: '50vh' }}>
         <CircularProgress sx={{ color: 'var(--primary)' }} />
       </Box>
     );
@@ -155,23 +162,23 @@ function PageDetail() {
           startIcon={<ArrowBackIcon />} 
           onClick={() => navigate('/')} 
           sx={{ 
-            mb: 3, 
+            mb: 2.5, 
             color: 'var(--text-h)', 
             borderColor: 'var(--border)',
-            borderRadius: '12px',
+            borderRadius: 'var(--radius-inner)',
             textTransform: 'none',
             fontFamily: 'var(--sans)',
             fontWeight: 600,
             '&:hover': {
               borderColor: 'var(--primary)',
-              backgroundColor: 'rgba(99, 102, 241, 0.04)'
+              backgroundColor: 'color-mix(in oklab, var(--accent) 4%, transparent)'
             }
           }}
           variant="outlined"
         >
           Back to Dashboard
         </Button>
-        <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
+        <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="h5" sx={{ color: 'var(--error)', fontWeight: 700, fontFamily: 'var(--sans)' }}>
             Page details could not be found.
           </Typography>
@@ -184,7 +191,9 @@ function PageDetail() {
   const totalLinks = links.length;
   const internalLinks = links.filter(l => l.link_type === 'internal').length;
   const externalLinks = links.filter(l => l.link_type === 'external').length;
-  const brokenLinks = links.filter(l => l.status_code === 0 || l.status_code === null || l.status_code >= 400).length;
+  // Only a real error status is a broken link. Links whose probe could not run
+  // (null) are unknown, not broken, so they never inflate this number.
+  const brokenLinks = links.filter(l => l.status_code !== null && Number(l.status_code) >= 400).length;
 
   return (
     <Box sx={{ fontFamily: 'var(--sans)' }}>
@@ -193,16 +202,16 @@ function PageDetail() {
         startIcon={<ArrowBackIcon />} 
         onClick={() => navigate('/')} 
         sx={{ 
-          mb: 3, 
+          mb: 2.5, 
           color: 'var(--text-h)', 
           borderColor: 'var(--border)',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-inner)',
           textTransform: 'none',
           fontFamily: 'var(--sans)',
           fontWeight: 600,
           '&:hover': {
             borderColor: 'var(--primary)',
-            backgroundColor: 'rgba(99, 102, 241, 0.04)'
+            backgroundColor: 'color-mix(in oklab, var(--accent) 4%, transparent)'
           }
         }}
         variant="outlined"
@@ -214,14 +223,14 @@ function PageDetail() {
       <Box 
         className="glass-panel" 
         sx={{ 
-          p: { xs: 3, md: 4 }, 
-          mb: 4, 
-          borderRadius: '20px'
+          p: { xs: 2, md: 2.5 }, 
+          mb: 2.5, 
+          borderRadius: 'var(--radius)'
         }}
       >
         <Grid container spacing={4} alignItems="center">
           {/* Left Block - Title & Path */}
-          <Grid item xs={12} md={7}>
+          <Grid item xs={12} lg={7}>
             <Typography 
               variant="h4" 
               sx={{ 
@@ -239,13 +248,15 @@ function PageDetail() {
                 display: 'inline-flex', 
                 alignItems: 'center', 
                 gap: 1, 
-                bgcolor: 'rgba(255, 255, 255, 0.1)', 
-                backdropFilter: 'blur(4px)',
+                bgcolor: 'color-mix(in oklab, var(--ink) 10%, transparent)', 
+                
                 px: 2, 
                 py: 0.8, 
                 borderRadius: '8px',
                 border: '1px solid var(--border)',
-                wordBreak: 'break-all'
+                wordBreak: 'break-all',
+                maxWidth: '100%',
+                minWidth: 0
               }}
             >
               <a 
@@ -267,8 +278,8 @@ function PageDetail() {
               </a>
             </Box>
 
-            {/* Rescan Button */}
-            <Box sx={{ mt: 2 }}>
+            {/* Rescan + edit shortcuts */}
+            <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
               <Button
                 variant="contained"
                 className="btn-glow"
@@ -280,13 +291,13 @@ function PageDetail() {
                   fontFamily: 'var(--sans)',
                   fontWeight: 600,
                   fontSize: '0.88rem',
-                  borderRadius: '12px',
-                  px: 3,
+                  borderRadius: 'var(--radius-inner)',
+                  px: 2.5,
                   py: 1,
-                  background: rescanning ? 'rgba(99, 102, 241, 0.5)' : 'linear-gradient(135deg, var(--primary), var(--secondary))',
-                  boxShadow: '0 4px 15px rgba(99, 102, 241, 0.25)',
+                  background: rescanning ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'var(--accent)',
+                  boxShadow: 'none',
                   '&:hover': {
-                    boxShadow: '0 6px 20px rgba(99, 102, 241, 0.35)',
+                    boxShadow: 'none',
                     transform: 'translateY(-1px)',
                   },
                   transition: 'all 0.2s ease',
@@ -294,12 +305,38 @@ function PageDetail() {
               >
                 {rescanning ? 'Rescanning...' : 'Rescan This Page'}
               </Button>
+
+              {data.page.edit_url && (
+                <Button
+                  variant="outlined"
+                  startIcon={<EditNoteIcon />}
+                  href={data.page.edit_url}
+                  title="Open this page in the WordPress editor"
+                  sx={{
+                    textTransform: 'none',
+                    fontFamily: 'var(--sans)',
+                    fontWeight: 600,
+                    fontSize: '0.88rem',
+                    borderRadius: 'var(--radius-inner)',
+                    px: 2.5,
+                    py: 1,
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-h)',
+                    '&:hover': {
+                      borderColor: 'var(--primary)',
+                      backgroundColor: 'color-mix(in oklab, var(--accent) 4%, transparent)',
+                    },
+                  }}
+                >
+                  Edit This Page
+                </Button>
+              )}
             </Box>
           </Grid>
 
           {/* Right Block - Radial SEO Gauge & Micro Stats */}
-          <Grid item xs={12} md={5}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'flex-start', md: 'flex-end' }, gap: 3.5 }}>
+          <Grid item xs={12} lg={5}>
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: { xs: 'flex-start', lg: 'flex-end' }, gap: 2, rowGap: 1.5, mt: { xs: 2, lg: 0 } }}>
               {/* Radial Progress Score Container */}
               <Box sx={{ position: 'relative', display: 'inline-flex' }}>
                 <CircularProgress 
@@ -359,7 +396,7 @@ function PageDetail() {
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Typography variant="body2" sx={{ color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 1 }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }}></span>
-                  <strong>Inbound (Internal):</strong> {internalLinks}
+                  <strong>Outbound (Internal):</strong> {internalLinks}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 1 }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--secondary)' }}></span>
@@ -367,7 +404,7 @@ function PageDetail() {
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 1 }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--info)' }}></span>
-                  <strong>Linked From:</strong> {data.page.linking_from_count || 0} pages
+                  <strong>Linked From:</strong> {Number(data.page.linking_from_count || 0)} {Number(data.page.linking_from_count || 0) === 1 ? 'page' : 'pages'}
                 </Typography>
               </Box>
             </Box>
@@ -407,10 +444,10 @@ function PageDetail() {
       {/* Tab Panels */}
       {activeTab === 0 && (
         <Box>
-          <TableContainer className="glass-panel" sx={{ borderRadius: '20px', overflow: 'hidden', mb: 5 }}>
+          <TableContainer className="glass-panel" sx={{ borderRadius: 'var(--radius)', overflowX: 'auto', mb: 3 }}>
             <Table>
               <TableHead>
-                <TableRow sx={{ background: 'rgba(99, 102, 241, 0.03)' }}>
+                <TableRow sx={{ background: 'color-mix(in oklab, var(--accent) 3%, transparent)' }}>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Type</TableCell>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Severity</TableCell>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Details</TableCell>
@@ -426,16 +463,16 @@ function PageDetail() {
                     <TableRow key={issue.issue_id} className="smooth-table-row">
                       {/* Type */}
                       <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text-h)' }}>
-                        {issue.issue_type}
+                        {formatIssueType(issue.issue_type)}
                       </TableCell>
                       
                       {/* Severity Badge */}
                       <TableCell>
                         <span 
                           style={{
-                            backgroundColor: issue.severity === 'Error' ? 'rgba(239, 68, 68, 0.12)' : issue.severity === 'Warning' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(59, 130, 246, 0.12)',
+                            backgroundColor: issue.severity === 'Error' ? 'color-mix(in oklab, var(--danger) 12%, transparent)' : issue.severity === 'Warning' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(59, 130, 246, 0.12)',
                             color: issue.severity === 'Error' ? 'var(--error)' : issue.severity === 'Warning' ? 'var(--warning)' : 'var(--primary)',
-                            border: `1px solid ${issue.severity === 'Error' ? 'rgba(239, 68, 68, 0.2)' : issue.severity === 'Warning' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)'}`,
+                            border: `1px solid ${issue.severity === 'Error' ? 'color-mix(in oklab, var(--danger) 20%, transparent)' : issue.severity === 'Warning' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)'}`,
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
@@ -452,7 +489,7 @@ function PageDetail() {
                       </TableCell>
                       
                       {/* Details */}
-                      <TableCell sx={{ fontFamily: 'var(--sans)', color: 'var(--text)', maxWidth: '350px' }}>
+                      <TableCell sx={{ fontFamily: 'var(--sans)', color: 'var(--text)', minWidth: 160 }}>
                         {issue.details}
                       </TableCell>
                       
@@ -460,9 +497,9 @@ function PageDetail() {
                       <TableCell align="center">
                         <span 
                           style={{
-                            backgroundColor: issue.status === 'Fixed' ? 'rgba(16, 185, 129, 0.12)' : issue.status === 'Ignored' ? 'rgba(148, 163, 184, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                            backgroundColor: issue.status === 'Fixed' ? 'color-mix(in oklab, var(--success) 12%, transparent)' : issue.status === 'Ignored' ? 'color-mix(in oklab, var(--muted) 12%, transparent)' : 'color-mix(in oklab, var(--danger) 12%, transparent)',
                             color: issue.status === 'Fixed' ? 'var(--success)' : issue.status === 'Ignored' ? 'var(--text)' : 'var(--error)',
-                            border: `1px solid ${issue.status === 'Fixed' ? 'rgba(16, 185, 129, 0.2)' : issue.status === 'Ignored' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
+                            border: `1px solid ${issue.status === 'Fixed' ? 'color-mix(in oklab, var(--success) 20%, transparent)' : issue.status === 'Ignored' ? 'color-mix(in oklab, var(--muted) 20%, transparent)' : 'color-mix(in oklab, var(--danger) 20%, transparent)'}`,
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
@@ -479,10 +516,10 @@ function PageDetail() {
                       </TableCell>
                       
                       {/* Dates */}
-                      <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontSize: '0.85rem', color: 'var(--text)' }}>
+                      <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text)', minWidth: 96 }}>
                         {formatDate(issue.first_detected_at)}
                       </TableCell>
-                      <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontSize: '0.85rem', color: 'var(--text)' }}>
+                      <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontSize: '0.82rem', color: 'var(--text)', minWidth: 96 }}>
                         {formatDate(issue.status_updated_at)}
                       </TableCell>
                       
@@ -493,18 +530,18 @@ function PageDetail() {
                             value={issue.status}
                             onChange={(e) => handleStatusChange(issue.issue_id, e.target.value)}
                             sx={{ 
-                              minWidth: 120,
+                              minWidth: 105,
                               borderRadius: '10px',
                               fontFamily: 'var(--sans)',
                               fontSize: '0.85rem',
                               fontWeight: 500,
-                              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                              backgroundColor: 'color-mix(in oklab, var(--ink) 5%, transparent)',
                               border: '1px solid var(--border)',
                               '.MuiOutlinedInput-notchedOutline': {
                                 border: 'none'
                               },
                               '&:hover': {
-                                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                                backgroundColor: 'color-mix(in oklab, var(--ink) 10%, transparent)',
                                 border: '1px solid var(--primary)'
                               },
                               '&.Mui-focused': {
@@ -522,7 +559,7 @@ function PageDetail() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                    <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
                       <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500 }}>
                         ✨ No SEO issues found on this page. Exceptional work!
                       </Typography>
@@ -538,11 +575,11 @@ function PageDetail() {
       {activeTab === 1 && (
         <Box>
           {/* Link Statistics Dashboard */}
-          <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid container spacing={3} sx={{ mb: 2.5 }}>
             {/* Total Links Card */}
             <Grid item xs={6} md={3}>
-              <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'none', letterSpacing: '0' }}>
                   Total Links
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 800, color: 'var(--text-h)' }}>
@@ -553,8 +590,8 @@ function PageDetail() {
 
             {/* Internal Links Card */}
             <Grid item xs={6} md={3}>
-              <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: 0.5, borderLeft: '4px solid var(--primary)' }}>
-                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', display: 'flex', flexDirection: 'column', gap: 0.5, borderLeft: '4px solid var(--primary)' }}>
+                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'none', letterSpacing: '0' }}>
                   Internal Links
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 800, color: 'var(--text-h)' }}>
@@ -565,8 +602,8 @@ function PageDetail() {
 
             {/* External Links Card */}
             <Grid item xs={6} md={3}>
-              <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: 0.5, borderLeft: '4px solid var(--secondary)' }}>
-                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', display: 'flex', flexDirection: 'column', gap: 0.5, borderLeft: '4px solid var(--secondary)' }}>
+                <Typography variant="caption" sx={{ color: 'var(--text)', fontWeight: 600, textTransform: 'none', letterSpacing: '0' }}>
                   External Links
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 800, color: 'var(--text-h)' }}>
@@ -580,16 +617,16 @@ function PageDetail() {
               <Box 
                 className="glass-panel" 
                 sx={{ 
-                  p: 2.5, 
-                  borderRadius: '16px', 
+                  p: 2, 
+                  borderRadius: 'var(--radius)', 
                   display: 'flex', 
                   flexDirection: 'column', 
                   gap: 0.5, 
                   borderLeft: brokenLinks > 0 ? '4px solid var(--error)' : '4px solid var(--success)',
-                  backgroundColor: brokenLinks > 0 ? 'rgba(239, 68, 68, 0.02)' : 'transparent'
+                  backgroundColor: brokenLinks > 0 ? 'color-mix(in oklab, var(--danger) 2%, transparent)' : 'transparent'
                 }}
               >
-                <Typography variant="caption" sx={{ color: brokenLinks > 0 ? 'var(--error)' : 'var(--text)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <Typography variant="caption" sx={{ color: brokenLinks > 0 ? 'var(--error)' : 'var(--text)', fontWeight: 600, textTransform: 'none', letterSpacing: '0' }}>
                   Broken Links
                 </Typography>
                 <Typography variant="h4" sx={{ fontWeight: 800, color: brokenLinks > 0 ? 'var(--error)' : 'var(--text-h)' }}>
@@ -600,10 +637,10 @@ function PageDetail() {
           </Grid>
 
           {/* Links Details Table */}
-          <TableContainer className="glass-panel" sx={{ borderRadius: '20px', overflow: 'hidden', mb: 5 }}>
+          <TableContainer className="glass-panel" sx={{ borderRadius: 'var(--radius)', overflowX: 'auto', mb: 3 }}>
             <Table>
               <TableHead>
-                <TableRow sx={{ background: 'rgba(99, 102, 241, 0.03)' }}>
+                <TableRow sx={{ background: 'color-mix(in oklab, var(--accent) 3%, transparent)' }}>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>URL</TableCell>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Anchor Text</TableCell>
                   <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Type</TableCell>
@@ -615,7 +652,7 @@ function PageDetail() {
                   links.map((link) => (
                     <TableRow key={link.link_id} className="smooth-table-row">
                       {/* URL */}
-                      <TableCell sx={{ fontFamily: 'var(--sans)', maxWidth: '300px', wordBreak: 'break-all' }}>
+                      <TableCell sx={{ fontFamily: 'var(--sans)', maxWidth: 320, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                         <a 
                           href={link.url} 
                           target="_blank" 
@@ -624,13 +661,13 @@ function PageDetail() {
                             color: 'var(--primary)', 
                             textDecoration: 'none', 
                             fontWeight: 500,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
+                            display: 'inline',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word'
                           }}
                         >
                           {link.url}
-                          <LaunchIcon sx={{ fontSize: 13 }} />
+                          <LaunchIcon sx={{ fontSize: 13, ml: 0.5, verticalAlign: 'middle' }} />
                         </a>
                       </TableCell>
 
@@ -647,9 +684,9 @@ function PageDetail() {
                       <TableCell>
                         <span 
                           style={{
-                            backgroundColor: link.link_type === 'internal' ? 'rgba(99, 102, 241, 0.12)' : 'rgba(168, 85, 247, 0.12)',
+                            backgroundColor: link.link_type === 'internal' ? 'color-mix(in oklab, var(--accent) 12%, transparent)' : 'rgba(168, 85, 247, 0.12)',
                             color: link.link_type === 'internal' ? 'var(--primary)' : 'var(--secondary)',
-                            border: `1px solid ${link.link_type === 'internal' ? 'rgba(99, 102, 241, 0.2)' : 'rgba(168, 85, 247, 0.2)'}`,
+                            border: `1px solid ${link.link_type === 'internal' ? 'color-mix(in oklab, var(--accent) 20%, transparent)' : 'rgba(168, 85, 247, 0.2)'}`,
                             display: 'inline-flex',
                             padding: '4px 10px',
                             borderRadius: '8px',
@@ -695,15 +732,15 @@ function PageDetail() {
           onClose={() => setRescanToast(prev => ({ ...prev, open: false }))}
           severity={rescanToast.severity}
           sx={{
-            borderRadius: '12px',
+            borderRadius: 'var(--radius-inner)',
             fontFamily: 'var(--sans)',
             fontWeight: 600,
             boxShadow: rescanToast.severity === 'success'
-              ? '0 8px 32px 0 rgba(16, 185, 129, 0.15)'
-              : '0 8px 32px 0 rgba(239, 68, 68, 0.15)',
+              ? '0 8px 32px 0 color-mix(in oklab, var(--success) 15%, transparent)'
+              : '0 8px 32px 0 color-mix(in oklab, var(--danger) 15%, transparent)',
             border: rescanToast.severity === 'success'
-              ? '1px solid rgba(16, 185, 129, 0.25)'
-              : '1px solid rgba(239, 68, 68, 0.25)',
+              ? '1px solid color-mix(in oklab, var(--success) 25%, transparent)'
+              : '1px solid color-mix(in oklab, var(--danger) 25%, transparent)',
           }}
         >
           {rescanToast.message}

@@ -27,13 +27,15 @@ class Frank_SEO_Schema_Builder {
 
 		$schemas = array();
 
-		// 1. Organization Schema (Rendered globally or on the front page)
-		if ( is_front_page() || is_home() ) {
-			$schemas[] = $this->build_organization_schema();
-			$schemas[] = $this->build_website_schema();
-			if ( $enable_local ) {
-				$schemas[] = $this->build_local_business_schema();
-			}
+		// 1. Organization + WebSite schema. These must exist on every page: the
+		// Article/WebPage nodes reference #organization by @id, and a dangling
+		// reference is an invalid graph (Google drops the publisher).
+		$schemas[] = $this->build_organization_schema();
+		$schemas[] = $this->build_website_schema();
+
+		// Local business data only makes sense on the site's own landing page.
+		if ( ( is_front_page() || is_home() ) && $enable_local ) {
+			$schemas[] = $this->build_local_business_schema();
 		}
 
 		// 2. Article or Product Schema (Rendered on single posts/articles)
@@ -43,10 +45,9 @@ class Frank_SEO_Schema_Builder {
 			$schemas[] = $this->build_article_schema();
 		}
 
-		// 3. Breadcrumb Schema (Rendered on posts and pages)
-		if ( is_singular() && ! is_front_page() ) {
-			$schemas[] = $this->build_breadcrumb_schema();
-		}
+		// 3. Breadcrumb Schema is owned by Frank_SEO_Breadcrumbs, which also honours
+		// the enableBreadcrumbs setting. Emitting it here as well produced two
+		// conflicting BreadcrumbList graphs on every page.
 
 		// 4. FAQ Schema (Auto-detect FAQ blocks)
 		if ( $enable_adv && is_singular() ) {
@@ -72,9 +73,14 @@ class Frank_SEO_Schema_Builder {
 			
 			if ( ! empty( $custom_schema ) ) {
 				echo '<!-- Frank SEO Custom JSON-LD Schema -->' . "\n";
-				echo '<script type="application/ld+json">' . "\n";
-				echo wp_kses_post( wp_unslash( $custom_schema ) ) . "\n";
-				echo '</script>' . "\n";
+				// KSES is an HTML sanitiser and corrupts JSON strings; validate the
+				// payload and re-encode it safely for a script context instead.
+				$decoded_custom = json_decode( wp_unslash( $custom_schema ), true );
+				if ( is_array( $decoded_custom ) ) {
+					echo '<script type="application/ld+json">' . "\n";
+					echo wp_json_encode( $decoded_custom, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . "\n";
+					echo '</script>' . "\n";
+				}
 			}
 		}
 	}
@@ -199,8 +205,8 @@ class Frank_SEO_Schema_Builder {
 				'@type' => 'WebPage',
 				'@id'   => esc_url( get_permalink( $post_id ) )
 			),
-			'headline'      => esc_html( $custom_title ),
-			'description'   => esc_html( $custom_desc ),
+			'headline'      => $custom_title,
+			'description'   => $custom_desc,
 			'datePublished' => esc_attr( get_the_date( 'c', $post_id ) ),
 			'dateModified'  => esc_attr( get_the_modified_date( 'c', $post_id ) ),
 			'mainEntityOfPage' => esc_url( get_permalink( $post_id ) ),
@@ -248,8 +254,8 @@ class Frank_SEO_Schema_Builder {
 			'@context'    => 'https://schema.org/',
 			'@type'       => 'Product',
 			'@id'         => esc_url( get_permalink( $post_id ) . '#product' ),
-			'name'        => esc_html( $custom_title ),
-			'description' => esc_html( $custom_desc ),
+			'name'        => $custom_title,
+			'description' => $custom_desc,
 			'sku'         => esc_attr( $product->get_sku() ),
 			'offers'      => array(
 				'@type'         => 'Offer',

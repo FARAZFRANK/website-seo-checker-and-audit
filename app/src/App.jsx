@@ -1,19 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { Typography, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, CssBaseline, Box, Toolbar, IconButton, Alert, AlertTitle } from '@mui/material';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import SettingsIcon from '@mui/icons-material/Settings';
-import HistoryIcon from '@mui/icons-material/History';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import SwapCallsIcon from '@mui/icons-material/SwapCalls';
-import ReportProblemIcon from '@mui/icons-material/ReportProblem';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
 
 import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
@@ -23,246 +10,308 @@ import History from './pages/History';
 import Redirects from './pages/Redirects';
 import Logs404 from './pages/Logs404';
 import HowToUse from './pages/HowToUse';
-import Comparison from './pages/Comparison';
 
-const drawerWidth = 260;
+const MENU = [
+  { text: 'Dashboard', path: '/' },
+  { text: 'Audit history', path: '/history' },
+  { text: 'Redirects', path: '/redirects' },
+  { text: '404 monitor', path: '/404-monitor' },
+  { text: 'XML sitemap', path: '/sitemap' },
+  { text: 'Settings', path: '/settings' },
+  { text: 'How to use', path: '/how-to-use' },
+];
+
+// WordPress submenu pages all render the same React root, so each slug maps to
+// the route its menu item should open.
+const SUBMENU_ROUTES = {
+  'frank-seo-history': '/history',
+  'frank-seo-redirects': '/redirects',
+  'frank-seo-404-monitor': '/404-monitor',
+  'frank-seo-sitemap': '/sitemap',
+  'frank-seo-settings': '/settings',
+  'frank-seo-how-to-use': '/how-to-use',
+};
+
+const ROUTE_SUBMENU = {
+  '/': 'frank-seo-audit',
+  '/history': 'frank-seo-history',
+  '/redirects': 'frank-seo-redirects',
+  '/404-monitor': 'frank-seo-404-monitor',
+  '/sitemap': 'frank-seo-sitemap',
+  '/settings': 'frank-seo-settings',
+  '/how-to-use': 'frank-seo-how-to-use',
+};
+
+const SECTION_TITLES = {
+  '/': 'Dashboard',
+  '/history': 'Audit history',
+  '/redirects': 'Redirects',
+  '/404-monitor': '404 monitor',
+  '/sitemap': 'XML sitemap',
+  '/settings': 'Settings',
+  '/how-to-use': 'How to use',
+};
 
 function Layout() {
   const location = useLocation();
-  const navigate = window.location.search.includes('page=') ? React.useMemo(() => {
-    // We only want to handle initial WP submenu redirects if we're at the root of the hash router
-    return true;
-  }, []) : false;
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const page = params.get('page');
-    if (page === 'frank-seo-how-to-use' && location.pathname !== '/how-to-use') {
-      window.location.hash = '#/how-to-use';
-    } else if (page === 'frank-seo-comparison' && location.pathname !== '/comparison') {
-      window.location.hash = '#/comparison';
-    } else if (page === 'frank-seo-sitemap' && location.pathname !== '/sitemap') {
-      window.location.hash = '#/sitemap';
-    } else if (page === 'frank-seo-audit' && location.pathname === '/') {
-       // already at root, do nothing
+    const page = new URLSearchParams(window.location.search).get('page');
+    const target = SUBMENU_ROUTES[page];
+    if (target && location.pathname !== target) {
+      window.location.hash = `#${target}`;
     }
   }, []);
 
+  // Switching screens from the in-page rail only changes the hash, so move the
+  // WordPress submenu highlight (and the page= in the URL) to match.
+  useEffect(() => {
+    const slug = ROUTE_SUBMENU[location.pathname];
+    if (!slug) return;
+
+    const menu = document.getElementById('toplevel_page_frank-seo-audit');
+    if (menu) {
+      menu.querySelectorAll('.wp-submenu li').forEach((item) => {
+        const link = item.querySelector('a');
+        const target = link
+          ? new URL(link.getAttribute('href'), window.location.origin).searchParams.get('page')
+          : '';
+        const isCurrent = target === slug;
+        item.classList.toggle('current', isCurrent);
+        if (link) {
+          if (isCurrent) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        }
+      });
+      menu.classList.add('current', 'wp-has-current-submenu');
+      menu.classList.remove('wp-not-current-submenu');
+    }
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('page') !== slug) {
+      url.searchParams.set('page', slug);
+      window.history.replaceState(null, '', url.toString());
+    }
+  }, [location.pathname]);
+
   const [missingApiKey, setMissingApiKey] = useState(false);
 
+  // Re-read the key whenever Settings reports a save, so the notice clears as
+  // soon as one is added instead of waiting for a full page reload.
   useEffect(() => {
-    import('./api').then(({ getSettings }) => {
-      getSettings().then(data => {
-        if (data.success && !data.settings.geminiApiKey) {
-          setMissingApiKey(true);
+    let active = true;
+
+    const checkApiKey = async () => {
+      try {
+        const { getSettings } = await import('./api');
+        const data = await getSettings();
+        if (active && data && data.success) {
+          // The key is never sent to the browser; ask whether one is stored.
+          setMissingApiKey(!data.settings?.hasGeminiApiKey && !data.settings?.hasAiProvider);
         }
-      }).catch(err => console.error(err));
-    });
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    checkApiKey();
+    window.addEventListener('frank-seo-settings-saved', checkApiKey);
+    return () => {
+      active = false;
+      window.removeEventListener('frank-seo-settings-saved', checkApiKey);
+    };
   }, []);
 
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('frank-seo-theme');
-    if (saved) return saved;
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return prefersDark ? 'dark' : 'light';
+    const saved = localStorage.getItem('frank-seo-theme-v2');
+    return saved === 'dark' ? 'dark' : 'light';
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute('data-theme', theme);
-    localStorage.setItem('frank-seo-theme', theme);
+    const rootEl = document.getElementById('frank-seo-audit-root');
+    if (rootEl) {
+      rootEl.setAttribute('data-theme', theme);
+    }
+    localStorage.setItem('frank-seo-theme-v2', theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
-
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    return localStorage.getItem('frank-seo-sidebar-collapsed') === 'true';
-  });
+  const [isCollapsed, setIsCollapsed] = useState(
+    () => localStorage.getItem('frank-seo-sidebar-collapsed') === 'true'
+  );
 
   const toggleSidebar = () => {
-    const newVal = !isCollapsed;
-    setIsCollapsed(newVal);
-    localStorage.setItem('frank-seo-sidebar-collapsed', newVal);
+    const next = !isCollapsed;
+    setIsCollapsed(next);
+    localStorage.setItem('frank-seo-sidebar-collapsed', next);
   };
 
-  const currentDrawerWidth = isCollapsed ? 80 : 260;
-
-  const menuItems = [
-    { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
-    { text: 'Audit History', icon: <HistoryIcon />, path: '/history' },
-    { text: 'Redirects', icon: <SwapCallsIcon />, path: '/redirects' },
-    { text: '404 Monitor', icon: <ReportProblemIcon />, path: '/404-monitor' },
-    { text: 'XML Sitemap', icon: <AccountTreeIcon />, path: '/sitemap' },
-    { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
-    { text: 'How To Use', icon: <HelpOutlineIcon />, path: '/how-to-use' },
-    { text: 'Comparison', icon: <CompareArrowsIcon />, path: '/comparison' }
-  ];
+  // MUI parses palette colours (alpha(), contrast text) and throws on CSS
+  // variables, which blanked the whole admin screen. Keep literals here;
+  // align both themes with the WP-native #2271b1 cobalt palette.
+  const paletteFor = (mode) =>
+    mode === 'dark'
+      ? {
+          primary: { main: '#4b9de0', contrastText: '#082f49' },
+          secondary: { main: '#f59e0b', contrastText: '#241a0d' },
+          divider: '#334155',
+          text: { primary: '#f8fafc', secondary: '#cbd5e1' },
+          background: { default: 'transparent', paper: 'transparent' },
+        }
+      : {
+          primary: { main: '#2271b1', contrastText: '#ffffff' },
+          secondary: { main: '#b45309', contrastText: '#ffffff' },
+          divider: '#dcdcde',
+          text: { primary: '#1d2327', secondary: '#3c434a' },
+          background: { default: 'transparent', paper: 'transparent' },
+        };
 
   const muiTheme = React.useMemo(
     () =>
       createTheme({
         palette: {
           mode: theme,
+          ...paletteFor(theme),
+        },
+        shape: { borderRadius: 6 },
+        components: {
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                borderRadius: 6,
+                minHeight: 38,
+              },
+              sizeSmall: {
+                minHeight: 32,
+              },
+            },
+          },
+          MuiOutlinedInput: {
+            styleOverrides: {
+              root: {
+                borderRadius: 6,
+              },
+            },
+          },
+        },
+        typography: {
+          fontFamily: 'var(--font-body)',
+          button: { textTransform: 'none', fontWeight: 500, letterSpacing: 0 },
+          h1: { fontFamily: 'var(--font-display)', fontWeight: 500 },
+          h2: { fontFamily: 'var(--font-display)', fontWeight: 500 },
+          h3: { fontFamily: 'var(--font-display)', fontWeight: 500 },
+          h4: { fontFamily: 'var(--font-display)', fontWeight: 500 },
+          h5: { fontFamily: 'var(--font-display)', fontWeight: 500 },
+          h6: { fontFamily: 'var(--font-display)', fontWeight: 500 },
         },
       }),
-    [theme],
+    [theme]
   );
+
+  const sectionTitle = SECTION_TITLES[location.pathname] || 'Reviewing a page';
 
   return (
     <ThemeProvider theme={muiTheme}>
-      <Box sx={{ display: 'flex' }} className="seo-dashboard-wrapper">
-        <CssBaseline />
-      <Drawer
-        sx={{
-          width: currentDrawerWidth,
-          flexShrink: 0,
-          whiteSpace: 'nowrap',
-          '& .MuiDrawer-paper': {
-            width: currentDrawerWidth,
-            boxSizing: 'border-box',
-            position: 'relative',
-            height: '100vh',
-            background: 'var(--glass-bg)',
-            borderRight: '1px solid var(--border)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            transition: 'width 0.3s ease',
-            overflowX: 'hidden'
-          },
-        }}
-        variant="permanent"
-        anchor="left"
-      >
-        <Toolbar sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', py: 2 }}>
-          {isCollapsed ? (
-            <Typography variant="h5" sx={{ fontFamily: 'var(--sans)', fontWeight: 800, color: 'var(--text-h)' }}>
-              📊
-            </Typography>
-          ) : (
-            <Typography variant="h5" sx={{ fontFamily: 'var(--sans)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-h)' }}>
-              📊 FrankSEO
-            </Typography>
+      <div className="seo-dashboard-wrapper" data-theme={theme}>
+        <aside className={`rail${isCollapsed ? ' is-collapsed' : ''}`}>
+          {!isCollapsed && (
+            <div className="rail-mark">
+              Frank SEO
+              <span>Checker &amp; audit</span>
+            </div>
           )}
-        </Toolbar>
-        <List sx={{ px: 1.5, py: 1 }}>
-          {menuItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <ListItem key={item.text} disablePadding sx={{ mb: 1 }}>
-                <ListItemButton 
-                  component={Link} 
-                  to={item.path}
-                  className={isActive ? 'drawer-active-item' : ''}
-                  title={isCollapsed ? item.text : ''}
-                  sx={{
-                    borderRadius: '10px',
-                    transition: 'all 0.2s ease',
-                    color: 'var(--text)',
-                    fontFamily: 'var(--sans)',
-                    py: 1.2,
-                    justifyContent: isCollapsed ? 'center' : 'flex-start',
-                    '&:hover': {
-                      backgroundColor: 'rgba(99, 102, 241, 0.04)',
-                      color: 'var(--text-h)',
-                      transform: isCollapsed ? 'scale(1.05)' : 'translateX(3px)'
-                    }
-                  }}
-                >
-                  <ListItemIcon sx={{ 
-                    color: 'inherit', 
-                    minWidth: isCollapsed ? 'auto' : 40,
-                    justifyContent: 'center'
-                  }}>
-                    {item.icon}
-                  </ListItemIcon>
-                  {!isCollapsed && (
-                    <ListItemText 
-                      primary={item.text} 
-                      primaryTypographyProps={{ 
-                        fontFamily: 'var(--sans)', 
-                        fontWeight: isActive ? 600 : 500,
-                        fontSize: '0.95rem'
-                      }} 
-                    />
-                  )}
-                </ListItemButton>
-              </ListItem>
-            );
-          })}
-          {/* Collapse Toggle Button */}
-          <ListItem disablePadding sx={{ mt: 2 }}>
-            <Box sx={{ width: '100%', display: 'flex', justifyContent: isCollapsed ? 'center' : 'flex-end', px: isCollapsed ? 0 : 1 }}>
-              <IconButton onClick={toggleSidebar} sx={{ color: 'var(--text)', transition: 'all 0.2s ease', '&:hover': { bgcolor: 'rgba(99, 102, 241, 0.1)', color: 'var(--primary)' } }}>
-                {isCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
-              </IconButton>
-            </Box>
-          </ListItem>
-        </List>
-      </Drawer>
-      <Box
-        component="main"
-        sx={{ 
-          flexGrow: 1, 
-          bgcolor: 'transparent', 
-          p: 4,
-          minHeight: '100vh'
-        }}
-      >
-        {/* Static Header - flows naturally without WP admin bar conflicts */}
-        <Box 
-          sx={{ 
-            mb: 3,
-            pb: 2,
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}
-        >
-          <Typography variant="h6" noWrap component="div" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-h)' }}>
-            Frank <span className="gradient-text">SEO Checker & Audit</span> v1.2.0
-          </Typography>
-          <IconButton 
-            onClick={toggleTheme} 
-            sx={{ 
-              color: 'var(--text)',
-              bgcolor: 'var(--glass-bg)',
-              border: '1px solid var(--border)',
-              borderRadius: '10px',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                bgcolor: 'rgba(99, 102, 241, 0.08)',
-                color: 'var(--text-h)',
-                transform: 'scale(1.05)'
-              }
-            }}
-          >
-            {theme === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
-          </IconButton>
-        </Box>
-        
-        {missingApiKey && (
-          <Alert severity="warning" sx={{ mb: 3, borderRadius: '12px' }}>
-            <AlertTitle sx={{ fontWeight: 700 }}>Action Required: Missing Google Gemini API Key</AlertTitle>
-            Frank SEO's AI features (like generating Meta Titles and Competitor AI Audits) will not work until you configure your free API Key. Please click on the <strong>Settings</strong> tab on the left to add your key.
-          </Alert>
-        )}
 
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/page/:id" element={<PageDetail />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/redirects" element={<Redirects />} />
-          <Route path="/404-monitor" element={<Logs404 />} />
-          <Route path="/sitemap" element={<Sitemap />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/how-to-use" element={<HowToUse />} />
-          <Route path="/comparison" element={<Comparison />} />
-        </Routes>
-      </Box>
-    </Box>
+          <nav className="rail-nav" aria-label="Plugin sections">
+            {MENU.map(item => {
+              const active = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`rail-link${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  title={item.text}
+                >
+                  <span className="rail-dot" aria-hidden="true" />
+                  {!isCollapsed && item.text}
+                </Link>
+              );
+            })}
+            {window.frankSeoData?.proActive && window.frankSeoData?.proReportsUrl && (
+              <a
+                href={window.frankSeoData.proReportsUrl}
+                className="rail-link rail-link-pro"
+                title="SEO Reports & AI Engine"
+              >
+                <span className="rail-dot" aria-hidden="true" />
+                {!isCollapsed && 'SEO Reports →'}
+              </a>
+            )}
+          </nav>
+
+          <div className="rail-foot">
+            <button type="button" className="rail-btn" onClick={toggleSidebar}>
+              {isCollapsed ? 'Expand' : 'Collapse'}
+            </button>
+            <span className="rail-btn" aria-hidden="true">
+              v{window.frankSeoData?.version || '1.2.1'}
+            </span>
+          </div>
+        </aside>
+
+        <div className="main-col">
+          <header className="topbar">
+            <h1 className="topbar-title">{sectionTitle}</h1>
+            <div className="topbar-meta">
+              <span>WordPress {window.frankSeoData ? 'connected' : 'REST unavailable'}</span>
+              <button
+                type="button"
+                className="topbar-btn"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              >
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </button>
+            </div>
+          </header>
+
+          {missingApiKey && (
+            <div
+              role="status"
+              style={{
+                borderLeft: '2px solid var(--accent-2)',
+                padding: '4px 0 4px 14px',
+                marginBottom: 26,
+                color: 'var(--ink-2)',
+                fontSize: '0.9375rem',
+                maxWidth: 760,
+              }}
+            >
+              <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>
+                No AI provider configured yet.
+              </strong>{' '}
+              AI titles and the competitor strategies stay unavailable until you configure a key in{' '}
+              <Link to="/settings">Settings</Link>
+              {window.frankSeoData?.proActive && window.frankSeoData?.proAiUrl ? (
+                <>
+                  {' or '}
+                  <a href={window.frankSeoData.proAiUrl}>AI Engine</a>
+                </>
+              ) : null}
+              .
+            </div>
+          )}
+
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/page/:id" element={<PageDetail />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/redirects" element={<Redirects />} />
+            <Route path="/404-monitor" element={<Logs404 />} />
+            <Route path="/sitemap" element={<Sitemap />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/how-to-use" element={<HowToUse />} />
+          </Routes>
+        </div>
+      </div>
     </ThemeProvider>
   );
 }
@@ -276,4 +325,3 @@ function App() {
 }
 
 export default App;
-

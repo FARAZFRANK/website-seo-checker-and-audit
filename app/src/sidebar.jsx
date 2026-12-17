@@ -1,9 +1,37 @@
 import { registerPlugin } from '@wordpress/plugins';
-import { PluginSidebar } from '@wordpress/edit-post';
-import { PanelBody, TextControl, TextareaControl, SelectControl, Button } from '@wordpress/components';
-import { useSelect, useDispatch } from '@wordpress/data';
+import { PluginSidebar as EditPostPluginSidebar } from '@wordpress/edit-post';
+import * as editorPackage from '@wordpress/editor';
+import { PanelBody, TextControl, TextareaControl, Button } from '@wordpress/components';
+import { useSelect, useDispatch, select } from '@wordpress/data';
 import { useState, useEffect } from 'react';
-import { generateSeoMetaAi } from './api';
+import { generateSeoMetaAi, getSettings, suggestKeywords } from './api';
+
+// WordPress 6.6 moved PluginSidebar to wp.editor; the old location still works
+// but logs a deprecation warning in the console on every editor load.
+const PluginSidebar = editorPackage.PluginSidebar || EditPostPluginSidebar;
+
+// Icons carry meaning, so each also ships a label for screen readers.
+const CHECK_STATUS = {
+	pass: { color: '#10b981', icon: '✓', label: 'Pass' },
+	warn: { color: '#f59e0b', icon: '⚠', label: 'Improve' },
+	fail: { color: '#ef4444', icon: '✗', label: 'Fail' },
+	note: { color: '#64748b', icon: 'ⓘ', label: 'Note' },
+};
+
+// Block markup is not prose: HTML comments carry block attributes (and JSON),
+// entities would inflate character counts, and script/style bodies are not
+// readable text. Parse instead of regex-stripping so the numbers match what a
+// visitor actually reads.
+const toPlainText = ( html ) => {
+	const stripped = String( html || '' )
+		.replace( /<!--[\s\S]*?-->/g, ' ' )
+		.replace( /<(script|style)\b[\s\S]*?<\/\1>/gi, ' ' );
+	try {
+		return new DOMParser().parseFromString( stripped, 'text/html' ).body.textContent || '';
+	} catch ( e ) {
+		return stripped.replace( /<[^>]*>/g, ' ' );
+	}
+};
 
 // Custom Sidebar Component
 const FrankSeoSidebar = () => {
@@ -32,11 +60,15 @@ const FrankSeoSidebar = () => {
 	const ogImage = meta._frank_seo_og_image || '';
 	const customSchema = meta._frank_seo_custom_schema || '';
 
-	// Update meta values helper
+	// Update meta values helper. The current meta is read from the store rather
+	// than from this render's closure: the AI suggestion writes the title and
+	// the description in one handler, and spreading the render-time value dropped
+	// the first of the two edits.
 	const updateMeta = ( key, value ) => {
+		const current = select( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
 		editPost( {
 			meta: {
-				...meta,
+				...current,
 				[ key ]: value,
 			},
 		} );
@@ -46,6 +78,9 @@ const FrankSeoSidebar = () => {
 	const [ previewDevice, setPreviewDevice ] = useState( 'desktop' );
 
 	// 3. Real-Time SEO Analyzer Logic
+	// Every check declares a weight; a check that cannot run yet (no focus
+	// keyword) is skipped and drops out of the denominator, so 100 stays
+	// reachable instead of capping out at 78%.
 	const [ score, setScore ] = useState( 0 );
 	const [ checklist, setChecklist ] = useState( [] );
 
@@ -53,102 +88,274 @@ const FrankSeoSidebar = () => {
 	const [ aiError, setAiError ] = useState( '' );
 	const [ aiSuccess, setAiSuccess ] = useState( false );
 
+	// The AI panel is only shown when the site owner has stored their own Gemini
+	// key. Rendering a button that can only return HTTP 400 is worse than
+	// rendering nothing.
+	const [ hasApiKey, setHasApiKey ] = useState( null );
+
+	useEffect( () => {
+		getSettings()
+			.then( ( response ) => {
+				const settings = response?.settings || response || {};
+				// The key itself never reaches the browser; the API reports whether
+				// one is stored instead.
+				setHasApiKey( Boolean( settings.hasGeminiApiKey || settings.hasAiProvider ) );
+			} )
+			.catch( () => setHasApiKey( false ) );
+	}, [] );
+
+	// Deterministic helpers. These read this page only, so they work without a
+	// key and never spend the owner's Gemini quota.
+	const [ previousMeta, setPreviousMeta ] = useState( null );
+	const [ keywordIdeas, setKeywordIdeas ] = useState( [] );
+	const [ keywordLoading, setKeywordLoading ] = useState( false );
+	const [ contentToolsNote, setContentToolsNote ] = useState( '' );
+
+	const buildFallbackMeta = () => {
+		const keyword = String( focusKeyword || '' ).trim();
+		const plain = toPlainText( postContent ).replace( /\s+/g, ' ' ).trim();
+		const baseTitle = toPlainText( postTitle ).trim();
+		const parts = [];
+
+		if ( baseTitle ) {
+			parts.push( baseTitle );
+		}
+
+		// Only append the keyword when the title does not already contain it.
+		if ( keyword && ! baseTitle.toLowerCase().includes( keyword.toLowerCase() ) ) {
+			parts.push( keyword );
+		}
+
+		let title = parts.join( ' — ' ) || keyword || 'Untitled page';
+
+		if ( title.length > 60 ) {
+			title = title.slice( 0, 60 );
+			const cut = title.lastIndexOf( ' ' );
+			if ( cut > 30 ) {
+				title = title.slice( 0, cut );
+			}
+		}
+
+		let description = plain;
+
+		if ( keyword && description && ! description.toLowerCase().includes( keyword.toLowerCase() ) ) {
+			description = `${ keyword }: ${ description }`;
+		}
+
+		if ( ! description ) {
+			description = baseTitle || keyword;
+		}
+
+		if ( description.length > 160 ) {
+			description = description.slice( 0, 157 );
+			const cut = description.lastIndexOf( ' ' );
+			if ( cut > 100 ) {
+				description = description.slice( 0, cut );
+			}
+			description = description.replace( /[,;:.\-–—\s]+$/, '' ) + '…';
+		}
+
+		return { title: title.trim(), description: description.trim() };
+	};
+
+	const applyGeneratedMeta = ( title, description, note ) => {
+		// Remember what was there so one click can put it back.
+		setPreviousMeta( { title: seoTitle, description: seoDesc } );
+		updateMeta( '_frank_seo_title', title );
+		updateMeta( '_frank_seo_description', description );
+		setContentToolsNote( note || '' );
+	};
+
+	const handleFallbackMeta = () => {
+		const generated = buildFallbackMeta();
+		applyGeneratedMeta( generated.title, generated.description, 'Built from this page’s title and content.' );
+	};
+
+	const handleSuggestKeywords = async () => {
+		setKeywordLoading( true );
+		setContentToolsNote( '' );
+		try {
+			const response = await suggestKeywords( toPlainText( postTitle ), toPlainText( postContent ).slice( 0, 4000 ) );
+			const ideas = Array.isArray( response?.keywords ) ? response.keywords : [];
+			setKeywordIdeas( ideas );
+			if ( ! ideas.length ) {
+				setContentToolsNote( 'Not enough text on this page to suggest a keyword yet.' );
+			}
+		} catch ( err ) {
+			console.error( 'Keyword suggestion failed:', err );
+			setContentToolsNote( err.response?.data?.message || 'Could not suggest keywords.' );
+		} finally {
+			setKeywordLoading( false );
+		}
+	};
+
+	const handleUndoMeta = () => {
+		if ( ! previousMeta ) {
+			return;
+		}
+
+		updateMeta( '_frank_seo_title', previousMeta.title );
+		updateMeta( '_frank_seo_description', previousMeta.description );
+		setPreviousMeta( null );
+		setAiSuccess( false );
+		setContentToolsNote( '' );
+	};
+
 	useEffect( () => {
 		const checks = [];
-		let earnedPoints = 0;
-		let totalPoints = 0;
+		const add = ( id, text, status, weight = 0 ) => checks.push( { id, text, status, weight } );
 
-		const cleanContent = postContent.replace( /<[^>]*>/g, ' ' );
-		const words = cleanContent.trim().split( /\s+/ ).filter( Boolean );
-		const wordCount = words.length;
+		const contentText = toPlainText( postContent );
+		const wordCount = contentText.trim().split( /\s+/ ).filter( Boolean ).length;
+		const titleText = toPlainText( seoTitle || postTitle ).trim();
+		const descText = toPlainText( seoDesc ).trim();
+		const keyword = String( focusKeyword || '' ).trim();
 
-		// 1. Focus Keyword Check
-		totalPoints += 10;
-		if ( focusKeyword ) {
-			earnedPoints += 10;
-			checks.push( { id: 'has-kw', text: 'Focus keyword defined', status: 'pass' } );
-			
-			const kwLower = focusKeyword.toLowerCase();
+		// 1-5. Focus keyword and how it is used.
+		if ( keyword ) {
+			const kwLower = keyword.toLowerCase();
+			const kwWordCount = kwLower.split( /\s+/ ).filter( Boolean ).length || 1;
+			const escapedKw = kwLower.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
 
-			// 2. Keyword in SEO Title
-			const activeTitle = seoTitle || postTitle;
-			totalPoints += 15;
-			if ( activeTitle.toLowerCase().includes( kwLower ) ) {
-				earnedPoints += 15;
-				checks.push( { id: 'kw-in-title', text: 'Keyword found in SEO Title', status: 'pass' } );
-			} else {
-				checks.push( { id: 'kw-in-title', text: 'Keyword missing in SEO Title', status: 'fail' } );
+			let kwCount = 0;
+			try {
+				// Boundaries that still work for "C++", "3D" and non-Latin scripts.
+				kwCount = ( contentText.toLowerCase().match( new RegExp( `(?<![\\p{L}\\p{N}])${ escapedKw }(?![\\p{L}\\p{N}])`, 'gu' ) ) || [] ).length;
+			} catch ( e ) {
+				kwCount = contentText.toLowerCase().split( kwLower ).length - 1;
 			}
 
-			// 3. Keyword in Description
-			totalPoints += 15;
-			if ( seoDesc.toLowerCase().includes( kwLower ) ) {
-				earnedPoints += 15;
-				checks.push( { id: 'kw-in-desc', text: 'Keyword found in Meta Description', status: 'pass' } );
-			} else {
-				checks.push( { id: 'kw-in-desc', text: 'Keyword missing in Meta Description', status: 'fail' } );
+			add( 'has-kw', `Focus keyword: “${ keyword }”`, 'pass', 5 );
+
+			add(
+				'kw-in-title',
+				titleText.toLowerCase().includes( kwLower ) ? 'Keyword appears in the title' : 'Keyword is missing from the title',
+				titleText.toLowerCase().includes( kwLower ) ? 'pass' : 'fail',
+				20
+			);
+
+			add(
+				'kw-in-desc',
+				descText.toLowerCase().includes( kwLower ) ? 'Keyword appears in the meta description' : 'Keyword is missing from the meta description',
+				descText.toLowerCase().includes( kwLower ) ? 'pass' : 'fail',
+				15
+			);
+
+			add(
+				'kw-in-content',
+				kwCount > 0 ? `Keyword appears ${ kwCount }× in the content` : 'Keyword does not appear in the content',
+				kwCount > 0 ? 'pass' : 'fail',
+				20
+			);
+
+			// Density is a share of the words written, so a three-word phrase
+			// counts three words — not one. Nothing to measure when the phrase is
+			// absent, and the content row above already says so, so the check is
+			// skipped rather than docked twice.
+			// A single mention in a 20-word note is not "repetition"; density only
+			// means something once there is real prose to measure it against.
+			if ( kwCount > 0 && wordCount >= 100 ) {
+				const density = ( ( kwCount * kwWordCount ) / wordCount ) * 100;
+				const densityLabel = `${ density.toFixed( 2 ) }%`;
+				if ( density > 2.5 ) {
+					add( 'kw-density', `Keyword density is ${ densityLabel } — that reads as repetition`, 'warn', 10 );
+				} else if ( density < 0.5 ) {
+					add( 'kw-density', `Keyword density is ${ densityLabel } — the phrase is barely used`, 'warn', 10 );
+				} else {
+					add( 'kw-density', `Keyword density is ${ densityLabel }`, 'pass', 10 );
+				}
 			}
-
-			// 4. Keyword in Content
-			totalPoints += 15;
-			const kwCount = ( cleanContent.toLowerCase().match( new RegExp( '\\b' + kwLower.replace( /[-\/\\^$*+?.()|[\]{}]/g, '\\$&' ) + '\\b', 'g' ) ) || [] ).length;
-			if ( kwCount > 0 ) {
-				earnedPoints += 15;
-				checks.push( { id: 'kw-in-content', text: `Keyword found in content (${kwCount} times)`, status: 'pass' } );
-			} else {
-				checks.push( { id: 'kw-in-content', text: 'Keyword not found in page content', status: 'fail' } );
-			}
-
-			// 5. Keyword Density
-			totalPoints += 10;
-			const density = wordCount > 0 ? ( kwCount / wordCount ) * 100 : 0;
-			if ( density >= 0.5 && density <= 2.5 ) {
-				earnedPoints += 10;
-				checks.push( { id: 'kw-density', text: `Keyword density is optimal (${density.toFixed(2)}%)`, status: 'pass' } );
-			} else if ( density > 0 ) {
-				checks.push( { id: 'kw-density', text: `Keyword density is suboptimal (${density.toFixed(2)}%)`, status: 'warning' } );
-			} else {
-				checks.push( { id: 'kw-density', text: 'Keyword density is 0%', status: 'fail' } );
-			}
 		} else {
-			checks.push( { id: 'has-kw', text: 'Define a focus keyword to unlock analysis', status: 'warning' } );
+			add( 'has-kw', 'No focus keyword set — keyword checks are skipped', 'warn', 5 );
 		}
 
-		// 6. Title Length Check
-		totalPoints += 10;
-		const finalTitle = seoTitle || postTitle;
-		if ( finalTitle.length >= 40 && finalTitle.length <= 60 ) {
-			earnedPoints += 10;
-			checks.push( { id: 'title-len', text: `SEO Title length is perfect (${finalTitle.length} chars)`, status: 'pass' } );
+		// 6. Title length. Google truncates by pixel width; ~60 characters is a
+		// practical ceiling, not a rule.
+		if ( ! titleText ) {
+			add( 'title-len', 'There is no title yet', 'fail', 15 );
+		} else if ( titleText.length > 60 ) {
+			add( 'title-len', `Title is ${ titleText.length } characters — Google usually cuts around 60`, 'warn', 15 );
+		} else if ( titleText.length < 40 ) {
+			add( 'title-len', `Title is ${ titleText.length } characters — a little short for a search result`, 'warn', 15 );
 		} else {
-			checks.push( { id: 'title-len', text: `Title length (${finalTitle.length} chars) should be 40-60`, status: 'warning' } );
+			add( 'title-len', `Title is ${ titleText.length } characters`, 'pass', 15 );
 		}
 
-		// 7. Meta Description Length Check
-		totalPoints += 10;
-		if ( seoDesc.length >= 120 && seoDesc.length <= 160 ) {
-			earnedPoints += 10;
-			checks.push( { id: 'desc-len', text: `Meta Description length is perfect (${seoDesc.length} chars)`, status: 'pass' } );
-		} else if ( seoDesc.length > 0 ) {
-			checks.push( { id: 'desc-len', text: `Description length (${seoDesc.length} chars) should be 120-160`, status: 'warning' } );
+		// 7. Meta description length.
+		if ( ! descText ) {
+			add( 'desc-len', 'Meta description is missing', 'fail', 15 );
+		} else if ( descText.length > 160 ) {
+			add( 'desc-len', `${ descText.length } characters — Google shows about 155 and rewrites the rest`, 'warn', 15 );
+		} else if ( descText.length < 120 ) {
+			add( 'desc-len', `${ descText.length } characters — short descriptions are rewritten more often`, 'warn', 15 );
 		} else {
-			checks.push( { id: 'desc-len', text: 'Meta Description is missing', status: 'fail' } );
+			add( 'desc-len', `Meta description is ${ descText.length } characters`, 'pass', 15 );
 		}
 
-		// 8. Word Count Check
-		totalPoints += 15;
-		if ( wordCount >= 300 ) {
-			earnedPoints += 15;
-			checks.push( { id: 'word-count', text: `Content has ${wordCount} words (optimal)`, status: 'pass' } );
-		} else {
-			checks.push( { id: 'word-count', text: `Content has ${wordCount} words (aim for 300+)`, status: 'warning' } );
-		}
+		// 8. Length is reported, not scored: word count is not a ranking factor
+		// and short pages can answer a query completely.
+		add(
+			'content-len',
+			`${ wordCount } ${ wordCount === 1 ? 'word' : 'words' } of content${ wordCount < 300 ? ' — enough if this page fully answers its topic' : '' }`,
+			'note',
+			0
+		);
 
-		// Calculate total score
-		const finalScore = totalPoints > 0 ? Math.round( ( earnedPoints / totalPoints ) * 100 ) : 0;
-		setScore( finalScore );
+		const scoredChecks = checks.filter( ( check ) => check.weight > 0 );
+		const maxPoints = scoredChecks.reduce( ( sum, check ) => sum + check.weight, 0 );
+		const earnedPoints = scoredChecks
+			.filter( ( check ) => check.status === 'pass' )
+			.reduce( ( sum, check ) => sum + check.weight, 0 );
+
+		setScore( maxPoints > 0 ? Math.round( ( earnedPoints / maxPoints ) * 100 ) : 0 );
 		setChecklist( checks );
 	}, [ postTitle, postContent, seoTitle, seoDesc, focusKeyword ] );
+
+	// Raw JSON-LD that does not parse is silently dropped by the renderer, so the
+	// sidebar says so before the author saves.
+	const customSchemaError = ( () => {
+		if ( ! String( customSchema ).trim() ) {
+			return '';
+		}
+		try {
+			const parsed = JSON.parse( customSchema );
+			return parsed && typeof parsed === 'object' ? '' : 'JSON-LD must be an object or an array of objects.';
+		} catch ( e ) {
+			return 'Not valid JSON — nothing will be output on the front end.';
+		}
+	} )();
+
+	const canonicalError = canonicalUrl.trim() && ! /^https?:\/\/\S+$/i.test( canonicalUrl.trim() )
+		? 'Use a full URL starting with http:// or https://.'
+		: '';
+
+	const ogImageError = ogImage.trim() && ! /^https?:\/\/\S+$/i.test( ogImage.trim() )
+		? 'Use a full URL starting with http:// or https://.'
+		: '';
+
+	// Length hints use the same plain-text count as the checklist, so the two
+	// never disagree about a title that contains an entity or markup.
+	const titleLength = toPlainText( seoTitle || postTitle ).trim().length;
+	const descLength = toPlainText( seoDesc ).trim().length;
+
+	const handlePickSocialImage = () => {
+		if ( ! window.wp || typeof window.wp.media !== 'function' ) {
+			return;
+		}
+		const frame = window.wp.media( {
+			title: 'Select Social Image',
+			button: { text: 'Use this image' },
+			multiple: false,
+			library: { type: 'image' },
+		} );
+		frame.on( 'select', () => {
+			const attachment = frame.state().get( 'selection' ).first().toJSON();
+			if ( attachment && attachment.url ) {
+				updateMeta( '_frank_seo_og_image', attachment.url );
+			}
+		} );
+		frame.open();
+	};
 
 	// Determine score theme colors
 	const scoreColor = score >= 85 ? '#10b981' : score >= 60 ? '#f59e0b' : '#ef4444';
@@ -159,6 +366,7 @@ const FrankSeoSidebar = () => {
 			title="Frank SEO Checker"
 			icon="chart-area"
 		>
+			<div className="frank-seo-sidebar-content">
 			<PanelBody title="Google Snippet Preview" initialOpen={ true }>
 				<div style={ { display: 'flex', gap: '8px', marginBottom: '16px' } }>
 					<Button
@@ -222,26 +430,34 @@ const FrankSeoSidebar = () => {
 						{ score }%
 					</div>
 					<div>
-						<h4 style={ { margin: '0 0 4px 0', fontWeight: 'bold' } }>On-Page Score</h4>
+						<h4 style={ { margin: '0 0 4px 0', fontWeight: 'bold', color: '#0f172a' } }>On-Page Score</h4>
 						<p style={ { margin: 0, fontSize: '12px', color: '#64748b' } }>
-							{ score >= 85 ? 'Excellent SEO optimization!' : score >= 60 ? 'Good, but has room to improve.' : 'Needs critical optimizations.' }
+							{ score >= 85
+								? 'Nothing important left unfixed.'
+								: score >= 60
+									? 'A few basics still need work.'
+									: 'Several basics are missing.' }
 						</p>
 					</div>
 				</div>
 
 				{ /* Checklist items */ }
 				<div style={ { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '16px' } }>
-					{ checklist.map( ( check, idx ) => {
-						const statusColor = check.status === 'pass' ? '#10b981' : check.status === 'warning' ? '#f59e0b' : '#ef4444';
-						const icon = check.status === 'pass' ? '✓' : check.status === 'warning' ? '⚠' : '✗';
+					{ checklist.map( ( check ) => {
+						const styles = CHECK_STATUS[ check.status ] || CHECK_STATUS.note;
 						return (
-							<div key={ idx } style={ { display: 'flex', gap: '8px', fontSize: '13px', alignItems: 'flex-start' } }>
-								<span style={ { color: statusColor, fontWeight: 'bold', minWidth: '16px' } }>{ icon }</span>
-								<span style={ { color: '#334155' } }>{ check.text }</span>
+							<div key={ check.id } style={ { display: 'flex', gap: '8px', fontSize: '13px', alignItems: 'flex-start' } }>
+								<span aria-hidden="true" style={ { color: styles.color, fontWeight: 'bold', minWidth: '16px' } }>{ styles.icon }</span>
+								<span className="screen-reader-text">{ styles.label }: </span>
+								<span style={ { color: check.status === 'note' ? '#64748b' : '#334155' } }>{ check.text }</span>
 							</div>
 						);
 					} ) }
 				</div>
+
+				<p style={ { margin: '14px 0 0', fontSize: '11px', color: '#64748b', lineHeight: 1.4 } }>
+					Length and density targets are writing guidelines, not ranking factors. Google does not rank pages by word count.
+				</p>
 			</PanelBody>
 
 			<PanelBody title="SEO Configuration" initialOpen={ true }>
@@ -252,10 +468,72 @@ const FrankSeoSidebar = () => {
 					placeholder="Enter focus keyword..."
 				/>
 
-				{ /* AI Meta Assistant */ }
+				{ /* Always available: these helpers read this page only, so they work
+				     without a Gemini key and never spend the owner's quota. */ }
+				<div style={ {
+					background: 'rgba(15, 23, 42, 0.03)',
+					border: '1px solid rgba(15, 23, 42, 0.08)',
+					borderRadius: '8px',
+					padding: '12px',
+					marginBottom: '20px'
+				} }>
+					<h5 style={ { margin: '0 0 6px 0', fontSize: '13px', fontWeight: 'bold', color: '#1e293b' } }>
+						Content tools
+					</h5>
+					<p style={ { fontSize: '11px', color: '#64748b', margin: '0 0 10px 0', lineHeight: '1.4' } }>
+						Generated from this page alone — no AI request, no quota used.
+					</p>
+					<Button
+						isSecondary
+						onClick={ handleFallbackMeta }
+						style={ { width: '100%', justifyContent: 'center', height: '30px', fontSize: '12px' } }
+					>
+						Fill title & description from content
+					</Button>
+					<Button
+						isTertiary
+						isBusy={ keywordLoading }
+						disabled={ keywordLoading }
+						onClick={ handleSuggestKeywords }
+						style={ { marginTop: '4px', fontSize: '12px' } }
+					>
+						Suggest focus keywords
+					</Button>
+					{ keywordIdeas.length > 0 && (
+						<div style={ { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' } }>
+							{ keywordIdeas.map( ( idea ) => (
+								<Button
+									key={ idea }
+									isSmall
+									isSecondary
+									onClick={ () => updateMeta( '_frank_seo_focus_keyword', idea ) }
+								>
+									{ idea }
+								</Button>
+							) ) }
+						</div>
+					) }
+					{ previousMeta && (
+						<Button
+							isTertiary
+							onClick={ handleUndoMeta }
+							style={ { marginTop: '4px', fontSize: '12px' } }
+						>
+							↩ Undo last title/description change
+						</Button>
+					) }
+					{ contentToolsNote && (
+						<p style={ { fontSize: '11px', color: '#64748b', margin: '8px 0 0', lineHeight: '1.4' } }>
+							{ contentToolsNote }
+						</p>
+					) }
+				</div>
+
+				{ /* AI Meta Assistant: hidden entirely until a key exists */ }
+				{ hasApiKey && (
 				<div style={ { 
-					background: 'rgba(99, 102, 241, 0.04)', 
-					border: '1px dashed rgba(99, 102, 241, 0.3)', 
+					background: 'color-mix(in oklab, var(--accent) 4%, transparent)', 
+					border: '1px dashed color-mix(in oklab, var(--accent) 30%, transparent)', 
 					borderRadius: '8px', 
 					padding: '12px', 
 					marginBottom: '20px' 
@@ -292,6 +570,13 @@ const FrankSeoSidebar = () => {
 							lineHeight: '1.3'
 						} }>
 							Metadata generated and applied successfully!
+							{ previousMeta && (
+								<div style={ { marginTop: '4px' } }>
+									<Button isLink onClick={ handleUndoMeta } style={ { fontSize: '11px' } }>
+										↩ Undo last title/description change
+									</Button>
+								</div>
+							) }
 						</div>
 					) }
 					<Button
@@ -305,6 +590,7 @@ const FrankSeoSidebar = () => {
 							try {
 								const response = await generateSeoMetaAi( postTitle, postContent, focusKeyword );
 								if ( response && response.success && response.title && response.description ) {
+									setPreviousMeta( { title: seoTitle, description: seoDesc } );
 									updateMeta( '_frank_seo_title', response.title );
 									updateMeta( '_frank_seo_description', response.description );
 									setAiSuccess( true );
@@ -325,18 +611,20 @@ const FrankSeoSidebar = () => {
 					</Button>
 				</div>
 
+				) }
+
 				<TextControl
 					label="Custom SEO Title"
 					value={ seoTitle }
 					onChange={ ( val ) => updateMeta( '_frank_seo_title', val ) }
-					help={ `Optimal length: 40-60 chars (Current: ${seoTitle.length})` }
+					help={ `${ titleLength } characters — Google usually shows about 40 to 60` }
 				/>
 
 				<TextareaControl
 					label="Meta Description"
 					value={ seoDesc }
 					onChange={ ( val ) => updateMeta( '_frank_seo_description', val ) }
-					help={ `Optimal length: 120-160 chars (Current: ${seoDesc.length})` }
+					help={ `${ descLength } characters — Google usually shows about 120 to 160` }
 				/>
 
 				<TextControl
@@ -344,30 +632,51 @@ const FrankSeoSidebar = () => {
 					value={ canonicalUrl }
 					onChange={ ( val ) => updateMeta( '_frank_seo_canonical', val ) }
 					placeholder={ permalink }
+					help={ canonicalError }
 				/>
 
-				<div style={ { display: 'flex', gap: '12px' } }>
-					<div style={ { flex: 1 } }>
-						<SelectControl
-							label="Robots Index"
-							value={ robotsIndex }
-							options={ [
-								{ label: 'Index', value: 'index' },
-								{ label: 'No Index', value: 'noindex' },
-							] }
-							onChange={ ( val ) => updateMeta( '_frank_seo_robots_index', val ) }
-						/>
+				<div className="frank-seo-robots-stack">
+					<div className="frank-seo-robots-control">
+						<span className="frank-seo-robots-label">Robots Index</span>
+						<div className="frank-seo-robots-buttons" role="group" aria-label="Robots Index">
+							<Button
+								isSmall
+								variant={ robotsIndex !== 'noindex' ? 'primary' : 'secondary' }
+								aria-pressed={ robotsIndex !== 'noindex' }
+								onClick={ () => updateMeta( '_frank_seo_robots_index', 'index' ) }
+							>
+								Index
+							</Button>
+							<Button
+								isSmall
+								variant={ robotsIndex === 'noindex' ? 'primary' : 'secondary' }
+								aria-pressed={ robotsIndex === 'noindex' }
+								onClick={ () => updateMeta( '_frank_seo_robots_index', 'noindex' ) }
+							>
+								No Index
+							</Button>
+						</div>
 					</div>
-					<div style={ { flex: 1 } }>
-						<SelectControl
-							label="Robots Follow"
-							value={ robotsFollow }
-							options={ [
-								{ label: 'Follow', value: 'follow' },
-								{ label: 'No Follow', value: 'nofollow' },
-							] }
-							onChange={ ( val ) => updateMeta( '_frank_seo_robots_follow', val ) }
-						/>
+					<div className="frank-seo-robots-control">
+						<span className="frank-seo-robots-label">Robots Follow</span>
+						<div className="frank-seo-robots-buttons" role="group" aria-label="Robots Follow">
+							<Button
+								isSmall
+								variant={ robotsFollow !== 'nofollow' ? 'primary' : 'secondary' }
+								aria-pressed={ robotsFollow !== 'nofollow' }
+								onClick={ () => updateMeta( '_frank_seo_robots_follow', 'follow' ) }
+							>
+								Follow
+							</Button>
+							<Button
+								isSmall
+								variant={ robotsFollow === 'nofollow' ? 'primary' : 'secondary' }
+								aria-pressed={ robotsFollow === 'nofollow' }
+								onClick={ () => updateMeta( '_frank_seo_robots_follow', 'nofollow' ) }
+							>
+								No Follow
+							</Button>
+						</div>
 					</div>
 				</div>
 			</PanelBody>
@@ -393,13 +702,32 @@ const FrankSeoSidebar = () => {
 					value={ ogImage }
 					onChange={ ( val ) => updateMeta( '_frank_seo_og_image', val ) }
 					placeholder="https://..."
-					help="Leave blank to automatically use the Featured Image."
+					help={
+						ogImageError || (
+							<span style={ { fontSize: '11px' } }>Leave blank to automatically use the Featured Image.</span>
+						)
+					}
 				/>
+				<div className="frank-seo-media-actions">
+					<Button variant="secondary" isSmall onClick={ handlePickSocialImage }>
+						{ ogImage ? 'Change Image' : 'Choose Image' }
+					</Button>
+					{ ogImage && (
+						<Button variant="tertiary" isSmall isDestructive onClick={ () => updateMeta( '_frank_seo_og_image', '' ) }>
+							Remove
+						</Button>
+					) }
+				</div>
+				{ ogImage && ! ogImageError && (
+					<div className="frank-seo-media-preview">
+						<img src={ ogImage } alt="Social preview" />
+					</div>
+				) }
 			</PanelBody>
 
 			<PanelBody title="Advanced Schema Builder" initialOpen={ false }>
 				<p style={{ fontSize: '11px', color: '#64748b', marginBottom: '10px', marginTop: '0' }}>
-					Frank SEO automatically detects FAQ blocks on this page and converts them into Schema. If you want to inject custom JSON-LD (like a Recipe or Course), paste it here.
+					Frank SEO turns Rank Math and Yoast FAQ blocks on this page into FAQPage schema automatically. To add any other markup (a Recipe or Course, say), paste the JSON-LD here.
 				</p>
 				<TextareaControl
 					label="Raw JSON-LD"
@@ -410,16 +738,20 @@ const FrankSeoSidebar = () => {
 					style={{ fontFamily: 'monospace', fontSize: '11px' }}
 					help={
 						<span style={{ fontSize: '11px' }}>
-							Need help? <a href="https://technicalseo.com/tools/schema-markup-generator/" target="_blank" rel="noreferrer">Generate Schema code for free here</a>.
+							{ customSchemaError ? (
+								<span style={{ color: '#b32d2e' }}>{ customSchemaError }</span>
+							) : (
+								<>Need help? <a href="https://technicalseo.com/tools/schema-markup-generator/" target="_blank" rel="noreferrer">Generate Schema code for free here</a>.</>
+							) }
 						</span>
 					}
 				/>
 			</PanelBody>
+			</div>
 		</PluginSidebar>
 	);
 };
 
-// Register the sidebar plugin
 registerPlugin( 'frank-seo-editor-sidebar', {
 	render: FrankSeoSidebar,
 	icon: 'chart-area',

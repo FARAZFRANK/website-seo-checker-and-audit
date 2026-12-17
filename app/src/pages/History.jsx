@@ -8,10 +8,16 @@ import {
   TableContainer, 
   TableHead, 
   TableRow,
-  CircularProgress,
-  Grid
+  TablePagination,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  InputAdornment,
+  CircularProgress
 } from '@mui/material';
-import HistoryIcon from '@mui/icons-material/History';
+import SearchIcon from '@mui/icons-material/Search';
 import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import EventNoteIcon from '@mui/icons-material/EventNote';
@@ -23,6 +29,10 @@ import { getHistory } from '../api';
 function History() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const fetchHistoryData = async () => {
     setLoading(true);
@@ -50,19 +60,19 @@ function History() {
 
   const getSeverityBg = (severity) => {
     switch (severity) {
-      case 'Error': return 'rgba(239, 68, 68, 0.12)';
+      case 'Error': return 'color-mix(in oklab, var(--danger) 12%, transparent)';
       case 'Warning': return 'rgba(245, 158, 11, 0.12)';
       case 'Notice': return 'rgba(59, 130, 246, 0.12)';
-      default: return 'rgba(148, 163, 184, 0.12)';
+      default: return 'color-mix(in oklab, var(--muted) 12%, transparent)';
     }
   };
 
   const getSeverityBorder = (severity) => {
     switch (severity) {
-      case 'Error': return 'rgba(239, 68, 68, 0.2)';
+      case 'Error': return 'color-mix(in oklab, var(--danger) 20%, transparent)';
       case 'Warning': return 'rgba(245, 158, 11, 0.2)';
       case 'Notice': return 'rgba(59, 130, 246, 0.2)';
-      default: return 'rgba(148, 163, 184, 0.2)';
+      default: return 'color-mix(in oklab, var(--muted) 20%, transparent)';
     }
   };
 
@@ -77,38 +87,25 @@ function History() {
 
   const getStatusBg = (status) => {
     switch (status) {
-      case 'Fixed': return 'rgba(16, 185, 129, 0.12)';
+      case 'Fixed': return 'color-mix(in oklab, var(--success) 12%, transparent)';
       case 'Ignored': return 'rgba(245, 158, 11, 0.12)';
-      case 'Open': return 'rgba(99, 102, 241, 0.12)';
-      default: return 'rgba(148, 163, 184, 0.12)';
+      case 'Open': return 'color-mix(in oklab, var(--accent) 12%, transparent)';
+      default: return 'color-mix(in oklab, var(--muted) 12%, transparent)';
     }
   };
 
   const getStatusBorder = (status) => {
     switch (status) {
-      case 'Fixed': return 'rgba(16, 185, 129, 0.2)';
+      case 'Fixed': return 'color-mix(in oklab, var(--success) 20%, transparent)';
       case 'Ignored': return 'rgba(245, 158, 11, 0.2)';
-      case 'Open': return 'rgba(99, 102, 241, 0.2)';
-      default: return 'rgba(148, 163, 184, 0.2)';
+      case 'Open': return 'color-mix(in oklab, var(--accent) 20%, transparent)';
+      default: return 'color-mix(in oklab, var(--muted) 20%, transparent)';
     }
   };
 
   return (
     <Box sx={{ fontFamily: 'var(--sans)' }}>
-      {/* Premium Header Banner */}
-      <Box 
-        className="glass-panel"
-        sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          p: 3.5, 
-          mb: 4.5,
-          borderRadius: '20px'
-        }}
-      >
-        <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(99, 102, 241, 0.08)', color: 'var(--primary)', mr: 2.5 }}>
-          <HistoryIcon sx={{ fontSize: 28 }} />
-        </Box>
+      <Box className="page-head">
         <Box>
           <Typography 
             variant="h4" 
@@ -129,11 +126,11 @@ function History() {
       </Box>
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 8, borderRadius: '20px' }}>
+        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
           <CircularProgress sx={{ color: 'var(--primary)' }} />
         </Box>
       ) : history.length === 0 ? (
-        <Box className="glass-panel" sx={{ p: 5, borderRadius: '20px', textAlign: 'center' }}>
+        <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500, mb: 1 }}>
             No audit log entries recorded yet.
           </Typography>
@@ -143,9 +140,74 @@ function History() {
         </Box>
       ) : (
         /* History Glass Panel Container */
-        <TableContainer className="glass-panel" sx={{ borderRadius: '20px', overflow: 'hidden', mb: 5 }}>
+        (() => {
+          const normalizedQuery = searchQuery.trim().toLowerCase();
+          const filteredHistory = history.filter((row) => {
+            const matchesStatus = statusFilter === 'all' || String(row.new_value || '').toLowerCase() === statusFilter;
+            const issueText = String(row.issue_type || '').replace(/_/g, ' ').toLowerCase();
+            const matchesSearch = !normalizedQuery
+              || String(row.page_title || '').toLowerCase().includes(normalizedQuery)
+              || issueText.includes(normalizedQuery)
+              || String(row.action || '').toLowerCase().includes(normalizedQuery)
+              || String(row.user_name || '').toLowerCase().includes(normalizedQuery);
+            return matchesStatus && matchesSearch;
+          });
+          const paginatedHistory = filteredHistory.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+
+          return (
+            <>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2, alignItems: 'center' }}>
+                <TextField
+                  size="small"
+                  placeholder="Search page, issue, action, or user..."
+                  value={searchQuery}
+                  onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon sx={{ fontSize: 18, color: 'var(--muted)' }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{ flex: '1 1 260px', maxWidth: { md: 360 } }}
+                />
+                <FormControl size="small" sx={{ minWidth: 165 }}>
+                  <InputLabel id="history-status-filter-label">New Status</InputLabel>
+                  <Select
+                    labelId="history-status-filter-label"
+                    label="New Status"
+                    value={statusFilter}
+                    onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
+                    MenuProps={{
+                      container: () => document.getElementById('frank-seo-audit-root'),
+                      PaperProps: {
+                        sx: {
+                          bgcolor: 'var(--paper-2)',
+                          color: 'var(--ink)',
+                          border: '1px solid var(--border)',
+                          borderRadius: 'var(--radius-inner)',
+                        },
+                      },
+                    }}
+                  >
+                    <MenuItem value="all">All Statuses</MenuItem>
+                    <MenuItem value="fixed">Fixed</MenuItem>
+                    <MenuItem value="ignored">Ignored</MenuItem>
+                    <MenuItem value="open">Open</MenuItem>
+                  </Select>
+                </FormControl>
+              </Box>
+
+              {filteredHistory.length === 0 ? (
+                <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
+                  <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+                    No matching audit log entries found for the current filters.
+                  </Typography>
+                </Box>
+              ) : (
+        <TableContainer className="glass-panel" sx={{ borderRadius: 'var(--radius)', overflowX: 'auto', mb: 3 }}>
           <Table aria-label="audit actions history table">
-            <TableHead sx={{ background: 'rgba(99, 102, 241, 0.03)' }}>
+            <TableHead sx={{ background: 'color-mix(in oklab, var(--accent) 3%, transparent)' }}>
               <TableRow>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><EventNoteIcon sx={{ fontSize: 16 }} /> Date & Time</Box></TableCell>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', py: 2 }}>Page</TableCell>
@@ -156,7 +218,7 @@ function History() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {history.map((row) => (
+              {paginatedHistory.map((row) => (
                 <TableRow key={row.history_id} className="smooth-table-row">
                   {/* Timestamp */}
                   <TableCell sx={{ fontFamily: 'var(--sans)', color: 'var(--text-h)', fontSize: '0.85rem' }}>
@@ -167,8 +229,25 @@ function History() {
                   </TableCell>
                   
                   {/* Page Title */}
-                  <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', maxWidth: 220, wordBreak: 'break-word' }}>
-                    {row.page_title || `Page ID: ${row.page_id}`}
+                  <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)', minWidth: 140, maxWidth: 240, overflowWrap: 'break-word', wordBreak: 'normal' }}>
+                    {row.edit_url ? (
+                      <Box
+                        component="a"
+                        href={row.edit_url}
+                        title="Edit this page"
+                        sx={{
+                          color: 'var(--text-h)',
+                          textDecoration: 'none',
+                          borderBottom: '1px solid color-mix(in oklab, var(--accent) 35%, transparent)',
+                          '&:hover': { color: 'var(--accent)', borderBottomColor: 'var(--accent)' },
+                          '&:focus-visible': { outline: '2px solid var(--accent)', outlineOffset: '2px' }
+                        }}
+                      >
+                        {row.page_title || `Page ID: ${row.page_id}`}
+                      </Box>
+                    ) : (
+                      row.page_title || `Page ID: ${row.page_id}`
+                    )}
                   </TableCell>
                   
                   {/* Issue Type & Severity */}
@@ -194,7 +273,7 @@ function History() {
                         {row.severity}
                       </span>
                       <Typography variant="body2" sx={{ fontFamily: 'var(--sans)', fontWeight: 500, color: 'var(--text)' }}>
-                        {row.issue_type}
+                        {row.issue_type ? String(row.issue_type).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'General Check'}
                       </Typography>
                     </Box>
                   </TableCell>
@@ -253,7 +332,7 @@ function History() {
                           width: 24, 
                           height: 24, 
                           borderRadius: '50%', 
-                          bgcolor: 'rgba(99, 102, 241, 0.1)', 
+                          bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)', 
                           color: 'var(--primary)',
                           display: 'flex',
                           alignItems: 'center',
@@ -271,7 +350,20 @@ function History() {
               ))}
             </TableBody>
           </Table>
+          <TablePagination
+            component="div"
+            count={filteredHistory.length}
+            page={page}
+            onPageChange={(e, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
+            rowsPerPageOptions={[10, 25, 50]}
+          />
         </TableContainer>
+              )}
+            </>
+          );
+        })()
       )}
     </Box>
   );

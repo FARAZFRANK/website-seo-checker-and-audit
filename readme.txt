@@ -2,9 +2,9 @@
 Contributors: awordpresslife, razipathhan, hanif0991, muhammadshahid, fkfaisalkhan007, sharikkhan007, zishlife, FARAZFRANK
 Tags: seo, seo audit, schema, xml sitemap, redirects
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.1.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -157,6 +157,17 @@ PHP 7.4 or higher.
 
 == Changelog ==
 
+= 1.2.1 =
+* [2026-12-17]
+* UI/UX: Redesigned the admin SPA dashboard, navigation rail, and editor sidebar with a refined layout, bundled Wix Madefor fonts, and synced WordPress submenu highlighting.
+* Feature: Added automatic Gemini Flash model discovery with fallback and rate-limit handling, bulk AI meta generation, AI keyword suggestions, and AI competitor strategy generation.
+* Feature: Added a per-post SEO Robots Meta Box (noindex/nofollow), `wp_robots` filter integration, and `get_canonical_url` filtering.
+* Improvement: Enforced audit settings (`checkMetaData`, `checkAltTags`, `checkBrokenLinks`, `crawlInterval`, `excludePatterns`, `xmlSitemaps`) in the scanner and added 25-second time budgeting for scheduled cron scans.
+* Improvement: Updated AI Bot Blocker to be opt-in by default with granular per-crawler controls and safe `robots.txt` sanitization.
+* Fix: Replaced deprecated `mb_convert_encoding` HTML-ENTITIES usage for PHP 8.2+ compatibility, added deactivation cron/queue cleanup, and loaded the plugin textdomain.
+* Privacy: Added WordPress Privacy Policy content disclosure for AI actions and 404 monitoring.
+* Tested plugin with WordPress v7.1.2.
+
 = 1.2.0 =
 * [2026-09-25]
 * Feature: Complete enterprise-grade XML Sitemap Engine with automated sitemap index (/sitemap_index.xml) and paginated sub-sitemaps (e.g. post-sitemap1.xml).
@@ -245,6 +256,9 @@ PHP 7.4 or higher.
 * Settings panel with crawl configuration.
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Major UI/UX refresh, Gemini AI bulk meta & keyword/strategy tools, per-post Robots meta box, granular AI Bot Blocker, and audit/cron stability fixes. Tested up to WordPress 7.1.2.
 
 = 1.2.0 =
 Major release introducing the standalone, high-performance XML Sitemap module with dedicated dashboard tab, Google Image sitemaps, pagination, and dynamic caching.

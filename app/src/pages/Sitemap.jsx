@@ -57,9 +57,15 @@ function Sitemap() {
     total_published_posts: 0
   });
 
-  // Notification toasts
+  // Notification toasts & unsaved changes guard
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
   const [copied, setCopied] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  const updateSitemapState = (updater) => {
+    setSitemapSettings(prev => (typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }));
+    setHasUnsavedChanges(true);
+  };
 
   const showToast = (message, severity = 'success') => {
     setToast({ open: true, message, severity });
@@ -141,6 +147,7 @@ function Sitemap() {
 
       const res = await updateSettings(payload);
       if (res && res.success) {
+        setHasUnsavedChanges(false);
         showToast('XML Sitemap configuration updated and cache refreshed successfully!');
       } else {
         throw new Error(res?.message || 'Update failed');
@@ -171,14 +178,40 @@ function Sitemap() {
     }
   };
 
-  // Copy sitemap URL
+  // Copy sitemap URL with non-HTTPS fallback when navigator.clipboard is unavailable.
   const handleCopyUrl = () => {
     const url = sitemapMeta.sitemap_url || `${window.location.origin}/sitemap_index.xml`;
-    navigator.clipboard.writeText(url).then(() => {
+    const onCopied = () => {
       setCopied(true);
       showToast('Sitemap URL copied to clipboard!');
       setTimeout(() => setCopied(false), 2500);
-    });
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(url).then(onCopied).catch(() => {
+        showToast('Could not copy automatically. Copy the URL from the box instead.', 'warning');
+      });
+      return;
+    }
+
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      if (ok) {
+        onCopied();
+      } else {
+        showToast('Could not copy automatically. Copy the URL from the box instead.', 'warning');
+      }
+    } catch (e) {
+      showToast('Could not copy automatically. Copy the URL from the box instead.', 'warning');
+    }
   };
 
   if (loading) {
@@ -200,10 +233,9 @@ function Sitemap() {
 
   return (
     <Box sx={{ pb: 6 }}>
-      {/* Top Header */}
-      <Box sx={{ mb: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+      <Box className="page-head">
+        <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="h4" sx={{ fontFamily: 'var(--sans)', fontWeight: 800, color: 'var(--text-h)', letterSpacing: '-0.03em' }}>
               XML <span className="gradient-text">Sitemap</span>
             </Typography>
@@ -215,9 +247,9 @@ function Sitemap() {
                 fontWeight: 700, 
                 fontSize: '0.75rem',
                 fontFamily: 'var(--sans)',
-                bgcolor: sitemapSettings.enableSitemap ? 'rgba(16, 185, 129, 0.12)' : 'rgba(100, 116, 139, 0.12)',
+                bgcolor: sitemapSettings.enableSitemap ? 'color-mix(in oklab, var(--success) 12%, transparent)' : 'rgba(100, 116, 139, 0.12)',
                 color: sitemapSettings.enableSitemap ? '#059669' : '#64748b',
-                border: sitemapSettings.enableSitemap ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid var(--border)',
+                border: sitemapSettings.enableSitemap ? '1px solid color-mix(in oklab, var(--success) 25%, transparent)' : '1px solid var(--border)',
                 borderRadius: '8px'
               }}
             />
@@ -227,7 +259,7 @@ function Sitemap() {
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', flexShrink: 0 }}>
           {sitemapSettings.enableSitemap && (
             <Button
               variant="outlined"
@@ -243,11 +275,11 @@ function Sitemap() {
                 fontSize: '0.85rem',
                 borderRadius: '10px',
                 color: 'var(--primary)',
-                borderColor: 'rgba(99, 102, 241, 0.35)',
-                bgcolor: 'var(--glass-bg)',
+                borderColor: 'color-mix(in oklab, var(--accent) 35%, transparent)',
+                bgcolor: 'transparent',
                 '&:hover': {
                   borderColor: 'var(--primary)',
-                  bgcolor: 'rgba(99, 102, 241, 0.08)'
+                  bgcolor: 'color-mix(in oklab, var(--accent) 8%, transparent)'
                 }
               }}
             >
@@ -269,10 +301,10 @@ function Sitemap() {
               borderRadius: '10px',
               color: 'var(--text)',
               borderColor: 'var(--border)',
-              bgcolor: 'var(--glass-bg)',
+              bgcolor: 'transparent',
               '&:hover': {
                 borderColor: 'var(--text-h)',
-                bgcolor: 'rgba(255, 255, 255, 0.06)'
+                bgcolor: 'color-mix(in oklab, var(--ink) 6%, transparent)'
               }
             }}
           >
@@ -287,7 +319,7 @@ function Sitemap() {
             disabled={saving}
             sx={{
               py: 1,
-              px: 2.5,
+              px: 2,
               fontSize: '0.88rem',
               fontFamily: 'var(--sans)',
               fontWeight: 700,
@@ -301,15 +333,15 @@ function Sitemap() {
       </Box>
 
       {/* Overview Stat Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+      <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
         {/* Sitemap Index URL Card */}
-        <Grid item xs={12} md={4}>
-          <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <Grid item xs={12} lg={4}>
+          <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <Box>
-              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1 }}>
+              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'none', letterSpacing: '0', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1 }}>
                 Sitemap Index URL
               </Typography>
-              <Typography sx={{ fontFamily: 'var(--mono)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-h)', wordBreak: 'break-all', bgcolor: 'rgba(255, 255, 255, 0.04)', p: 1.2, borderRadius: '8px', border: '1px solid var(--border)' }}>
+              <Typography sx={{ fontFamily: 'var(--mono)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-h)', overflowWrap: 'anywhere', wordBreak: 'normal', bgcolor: 'color-mix(in oklab, var(--ink) 4%, transparent)', p: 1.2, borderRadius: '8px', border: '1px solid var(--border)' }}>
                 {sitemapUrl}
               </Typography>
             </Box>
@@ -340,12 +372,12 @@ function Sitemap() {
         </Grid>
 
         {/* Post Types & Taxonomies Count */}
-        <Grid item xs={12} sm={6} md={4}>
-          <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', height: '100%' }}>
-            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1.5 }}>
+        <Grid item xs={12} lg={4}>
+          <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', height: '100%' }}>
+            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'none', letterSpacing: '0', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1.5 }}>
               Active Modules
             </Typography>
-            <Box sx={{ display: 'flex', gap: 3 }}>
+            <Box sx={{ display: 'flex', gap: 2.5 }}>
               <Box>
                 <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--primary)', lineHeight: 1 }}>
                   {activePostTypesCount}
@@ -374,9 +406,9 @@ function Sitemap() {
         </Grid>
 
         {/* Caching & Specs Card */}
-        <Grid item xs={12} sm={6} md={4}>
-          <Box className="glass-panel" sx={{ p: 2.5, borderRadius: '16px', height: '100%' }}>
-            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1.5 }}>
+        <Grid item xs={12} lg={4}>
+          <Box className="glass-panel" sx={{ p: 2, borderRadius: 'var(--radius)', height: '100%' }}>
+            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'none', letterSpacing: '0', color: 'var(--text)', opacity: 0.7, fontFamily: 'var(--sans)', mb: 1.5 }}>
               Engine Specs
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -384,19 +416,19 @@ function Sitemap() {
                 <Typography sx={{ fontSize: '0.82rem', color: 'var(--text)', fontFamily: 'var(--sans)' }}>
                   Per-Sitemap Limit:
                 </Typography>
-                <Chip label={`${sitemapSettings.sitemapEntriesPerPage} URLs`} size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: 'rgba(99, 102, 241, 0.1)', color: 'var(--primary)' }} />
+                <Chip label={`${sitemapSettings.sitemapEntriesPerPage} URLs`} size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)', color: 'var(--primary)' }} />
               </Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: '0.82rem', color: 'var(--text)', fontFamily: 'var(--sans)' }}>
                   Image Extraction:
                 </Typography>
-                <Chip label={sitemapSettings.sitemapIncludeImages ? 'Enabled' : 'Disabled'} size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: sitemapSettings.sitemapIncludeImages ? 'rgba(16, 185, 129, 0.1)' : 'rgba(100, 116, 139, 0.1)', color: sitemapSettings.sitemapIncludeImages ? '#059669' : '#64748b' }} />
+                <Chip label={sitemapSettings.sitemapIncludeImages ? 'Enabled' : 'Disabled'} size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: sitemapSettings.sitemapIncludeImages ? 'color-mix(in oklab, var(--success) 10%, transparent)' : 'rgba(100, 116, 139, 0.1)', color: sitemapSettings.sitemapIncludeImages ? '#059669' : '#64748b' }} />
               </Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography sx={{ fontSize: '0.82rem', color: 'var(--text)', fontFamily: 'var(--sans)' }}>
                   XSLT Design:
                 </Typography>
-                <Chip label="Branded & Filterable" size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: 'rgba(255, 255, 255, 0.06)' }} />
+                <Chip label="Branded & Filterable" size="small" sx={{ fontWeight: 700, fontSize: '0.75rem', fontFamily: 'var(--sans)', bgcolor: 'color-mix(in oklab, var(--ink) 6%, transparent)' }} />
               </Box>
             </Box>
           </Box>
@@ -404,14 +436,15 @@ function Sitemap() {
       </Grid>
 
       {/* Master Toggle Banner */}
-      <Box className="glass-panel" sx={{ p: 3, mb: 3.5, borderRadius: '18px', border: '1px solid var(--border)' }}>
+      <Box className="glass-panel" sx={{ p: 2.5, mb: 3.5, borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: '1 1 280px', minWidth: 0 }}>
             <Box sx={{ 
               width: 48, 
               height: 48, 
-              borderRadius: '14px', 
-              bgcolor: sitemapSettings.enableSitemap ? 'rgba(99, 102, 241, 0.12)' : 'rgba(100, 116, 139, 0.1)', 
+              flexShrink: 0,
+              borderRadius: 'var(--radius-inner)', 
+              bgcolor: sitemapSettings.enableSitemap ? 'color-mix(in oklab, var(--accent) 12%, transparent)' : 'rgba(100, 116, 139, 0.1)', 
               display: 'flex', 
               alignItems: 'center', 
               justifyContent: 'center',
@@ -419,7 +452,7 @@ function Sitemap() {
             }}>
               <AccountTreeIcon sx={{ fontSize: 26 }} />
             </Box>
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', letterSpacing: '-0.02em' }}>
                 Enable XML Sitemap Feature
               </Typography>
@@ -430,12 +463,13 @@ function Sitemap() {
           </Box>
 
           <FormControlLabel
+            sx={{ mr: 0, flexShrink: 0 }}
             control={
               <Switch 
                 checked={sitemapSettings.enableSitemap} 
-                onChange={(e) => setSitemapSettings(prev => ({ ...prev, enableSitemap: e.target.checked }))}
+                onChange={(e) => updateSitemapState(prev => ({ ...prev, enableSitemap: e.target.checked }))}
                 sx={{
-                  transform: 'scale(1.2)',
+                  transform: 'scale(1.15)',
                   '& .MuiSwitch-switchBase.Mui-checked': {
                     color: 'var(--primary)',
                     '& + .MuiSwitch-track': {
@@ -450,13 +484,42 @@ function Sitemap() {
         </Box>
       </Box>
 
+      {hasUnsavedChanges && (
+        <Alert
+          severity="warning"
+          sx={{
+            mb: 3,
+            borderRadius: 'var(--radius-inner)',
+            border: '1px solid color-mix(in oklab, var(--warning) 35%, transparent)',
+            bgcolor: 'color-mix(in oklab, var(--warning) 8%, transparent)',
+            '& .MuiAlert-message': { width: '100%' },
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5 }}>
+            <Typography sx={{ fontFamily: 'var(--sans)', fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-h)' }}>
+              You have unsaved XML Sitemap changes. Click Save Configuration to update your live sitemaps.
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Save Configuration'}
+            </Button>
+          </Box>
+        </Alert>
+      )}
+
       {/* Main Settings Tabs & Panels */}
       {sitemapSettings.enableSitemap ? (
-        <Box className="glass-panel" sx={{ p: 4, borderRadius: '20px', border: '1px solid var(--border)' }}>
+        <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
           {/* Navigation Tabs */}
           <Tabs 
             value={activeTab} 
             onChange={(e, val) => setActiveTab(val)}
+            variant="scrollable"
+            scrollButtons="auto"
             sx={{
               mb: 3.5,
               borderBottom: '1px solid var(--border)',
@@ -469,11 +532,12 @@ function Sitemap() {
                 textTransform: 'none',
                 fontFamily: 'var(--sans)',
                 fontWeight: 700,
-                fontSize: '0.9rem',
+                fontSize: '0.875rem',
                 color: 'var(--text)',
+                minWidth: 'auto',
                 minHeight: 46,
                 py: 1,
-                px: 2.5,
+                px: 1.5,
                 '&.Mui-selected': {
                   color: 'var(--primary)'
                 }
@@ -489,7 +553,7 @@ function Sitemap() {
           {/* TAB 0: Post Types */}
           {activeTab === 0 && (
             <Box>
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ mb: 2.5 }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 0.5 }}>
                   Public Post Types Configuration
                 </Typography>
@@ -502,27 +566,32 @@ function Sitemap() {
                 {sitemapMeta.available_post_types && sitemapMeta.available_post_types.length > 0 ? (
                   sitemapMeta.available_post_types.map((pt) => {
                     const isIncluded = sitemapSettings.sitemapPostTypes.includes(pt.name);
-                    const subSitemapUrl = `${window.location.origin}/${pt.name}-sitemap.xml`;
+                    // Derive from the sitemap URL so subdirectory installs work.
+                    const sitemapBase = (sitemapMeta.sitemap_url || `${window.location.origin}/sitemap_index.xml`).replace(/[^/]*$/, '');
+                    const subSitemapUrl = `${sitemapBase}${pt.name}-sitemap.xml`;
 
                     return (
                       <Grid item xs={12} sm={6} key={pt.name}>
                         <Box 
                           sx={{ 
-                            p: 2.5, 
-                            borderRadius: '14px', 
-                            border: isIncluded ? '1.5px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--border)',
-                            bgcolor: isIncluded ? 'rgba(99, 102, 241, 0.03)' : 'rgba(255, 255, 255, 0.01)',
+                            p: 2, 
+                            borderRadius: 'var(--radius-inner)', 
+                            border: isIncluded ? '1.5px solid color-mix(in oklab, var(--accent) 45%, transparent)' : '1px solid var(--border)',
+                            bgcolor: isIncluded ? 'color-mix(in oklab, var(--accent) 3%, transparent)' : 'color-mix(in oklab, var(--ink) 1%, transparent)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            gap: 1.5,
+                            minWidth: 0,
+                            overflow: 'hidden',
                             transition: 'all 0.2s ease',
                             '&:hover': {
-                              borderColor: isIncluded ? 'var(--primary)' : 'rgba(255, 255, 255, 0.2)'
+                              borderColor: isIncluded ? 'var(--primary)' : 'color-mix(in oklab, var(--ink) 20%, transparent)'
                             }
                           }}
                         >
-                          <Box sx={{ pr: 2 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 0.5 }}>
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 0.5 }}>
                               <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.95rem', color: 'var(--text-h)' }}>
                                 {pt.label}
                               </Typography>
@@ -534,7 +603,7 @@ function Sitemap() {
                                   fontSize: '0.72rem', 
                                   fontWeight: 600,
                                   fontFamily: 'var(--sans)',
-                                  bgcolor: 'rgba(255, 255, 255, 0.08)' 
+                                  bgcolor: 'color-mix(in oklab, var(--ink) 8%, transparent)' 
                                 }} 
                               />
                             </Box>
@@ -563,11 +632,12 @@ function Sitemap() {
                             checked={isIncluded}
                             onChange={(e) => {
                               const updated = e.target.checked
-                                ? [...sitemapSettings.sitemapPostTypes, pt.name]
+                                ? (sitemapSettings.sitemapPostTypes.includes(pt.name) ? sitemapSettings.sitemapPostTypes : [...sitemapSettings.sitemapPostTypes, pt.name])
                                 : sitemapSettings.sitemapPostTypes.filter((name) => name !== pt.name);
-                              setSitemapSettings(prev => ({ ...prev, sitemapPostTypes: updated }));
+                              updateSitemapState(prev => ({ ...prev, sitemapPostTypes: updated }));
                             }}
                             sx={{
+                              flexShrink: 0,
                               '& .MuiSwitch-switchBase.Mui-checked': {
                                 color: 'var(--primary)',
                                 '& + .MuiSwitch-track': {
@@ -594,7 +664,7 @@ function Sitemap() {
           {/* TAB 1: Taxonomies */}
           {activeTab === 1 && (
             <Box>
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ mb: 2.5 }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 0.5 }}>
                   Taxonomy Archives Configuration
                 </Typography>
@@ -607,27 +677,31 @@ function Sitemap() {
                 {sitemapMeta.available_taxonomies && sitemapMeta.available_taxonomies.length > 0 ? (
                   sitemapMeta.available_taxonomies.map((tax) => {
                     const isIncluded = sitemapSettings.sitemapTaxonomies.includes(tax.name);
-                    const subSitemapUrl = `${window.location.origin}/${tax.name}-sitemap.xml`;
+                    const sitemapBase = (sitemapMeta.sitemap_url || `${window.location.origin}/sitemap_index.xml`).replace(/[^/]*$/, '');
+                    const subSitemapUrl = `${sitemapBase}${tax.name}-sitemap.xml`;
 
                     return (
                       <Grid item xs={12} sm={6} key={tax.name}>
                         <Box 
                           sx={{ 
-                            p: 2.5, 
-                            borderRadius: '14px', 
-                            border: isIncluded ? '1.5px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--border)',
-                            bgcolor: isIncluded ? 'rgba(99, 102, 241, 0.03)' : 'rgba(255, 255, 255, 0.01)',
+                            p: 2, 
+                            borderRadius: 'var(--radius-inner)', 
+                            border: isIncluded ? '1.5px solid color-mix(in oklab, var(--accent) 45%, transparent)' : '1px solid var(--border)',
+                            bgcolor: isIncluded ? 'color-mix(in oklab, var(--accent) 3%, transparent)' : 'color-mix(in oklab, var(--ink) 1%, transparent)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            gap: 1.5,
+                            minWidth: 0,
+                            overflow: 'hidden',
                             transition: 'all 0.2s ease',
                             '&:hover': {
-                              borderColor: isIncluded ? 'var(--primary)' : 'rgba(255, 255, 255, 0.2)'
+                              borderColor: isIncluded ? 'var(--primary)' : 'color-mix(in oklab, var(--ink) 20%, transparent)'
                             }
                           }}
                         >
-                          <Box sx={{ pr: 2 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 0.5 }}>
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 0.5 }}>
                               <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.95rem', color: 'var(--text-h)' }}>
                                 {tax.label}
                               </Typography>
@@ -639,7 +713,7 @@ function Sitemap() {
                                   fontSize: '0.72rem', 
                                   fontWeight: 600,
                                   fontFamily: 'var(--sans)',
-                                  bgcolor: 'rgba(255, 255, 255, 0.08)' 
+                                  bgcolor: 'color-mix(in oklab, var(--ink) 8%, transparent)' 
                                 }} 
                               />
                             </Box>
@@ -668,11 +742,12 @@ function Sitemap() {
                             checked={isIncluded}
                             onChange={(e) => {
                               const updated = e.target.checked
-                                ? [...sitemapSettings.sitemapTaxonomies, tax.name]
+                                ? (sitemapSettings.sitemapTaxonomies.includes(tax.name) ? sitemapSettings.sitemapTaxonomies : [...sitemapSettings.sitemapTaxonomies, tax.name])
                                 : sitemapSettings.sitemapTaxonomies.filter((name) => name !== tax.name);
-                              setSitemapSettings(prev => ({ ...prev, sitemapTaxonomies: updated }));
+                              updateSitemapState(prev => ({ ...prev, sitemapTaxonomies: updated }));
                             }}
                             sx={{
+                              flexShrink: 0,
                               '& .MuiSwitch-switchBase.Mui-checked': {
                                 color: 'var(--primary)',
                                 '& + .MuiSwitch-track': {
@@ -699,7 +774,7 @@ function Sitemap() {
           {/* TAB 2: Images & Media */}
           {activeTab === 2 && (
             <Box>
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ mb: 2.5 }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 0.5 }}>
                   Specialized Image Sitemaps Extraction
                 </Typography>
@@ -710,7 +785,7 @@ function Sitemap() {
 
               <Grid container spacing={3}>
                 <Grid item xs={12}>
-                  <Box sx={{ p: 3, borderRadius: '14px', border: '1px solid var(--border)', bgcolor: 'rgba(255, 255, 255, 0.02)' }}>
+                  <Box sx={{ p: 2.5, borderRadius: 'var(--radius-inner)', border: '1px solid var(--border)', bgcolor: 'color-mix(in oklab, var(--ink) 2%, transparent)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
                       <Box sx={{ maxWidth: '80%' }}>
                         <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '1rem', color: 'var(--text-h)' }}>
@@ -722,7 +797,7 @@ function Sitemap() {
                       </Box>
                       <Switch 
                         checked={sitemapSettings.sitemapIncludeImages} 
-                        onChange={(e) => setSitemapSettings(prev => ({ ...prev, sitemapIncludeImages: e.target.checked }))}
+                        onChange={(e) => updateSitemapState(prev => ({ ...prev, sitemapIncludeImages: e.target.checked }))}
                         sx={{
                           '& .MuiSwitch-switchBase.Mui-checked': {
                             color: 'var(--primary)',
@@ -737,7 +812,7 @@ function Sitemap() {
                 </Grid>
 
                 <Grid item xs={12}>
-                  <Box sx={{ p: 3, borderRadius: '14px', bgcolor: 'rgba(99, 102, 241, 0.04)', border: '1px solid rgba(99, 102, 241, 0.15)' }}>
+                  <Box sx={{ p: 2.5, borderRadius: 'var(--radius-inner)', bgcolor: 'color-mix(in oklab, var(--accent) 4%, transparent)', border: '1px solid color-mix(in oklab, var(--accent) 15%, transparent)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
                       <InfoOutlinedIcon sx={{ color: 'var(--primary)', fontSize: 20 }} />
                       <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.92rem', color: 'var(--text-h)' }}>
@@ -756,7 +831,7 @@ function Sitemap() {
           {/* TAB 3: Advanced Tuning & Developer Extensibility */}
           {activeTab === 3 && (
             <Box>
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ mb: 2.5 }}>
                 <Typography variant="h6" sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 0.5 }}>
                   Performance & Index Tuning
                 </Typography>
@@ -765,20 +840,20 @@ function Sitemap() {
                 </Typography>
               </Box>
 
-              <Grid container spacing={3.5}>
+              <Grid container spacing={2.5}>
                 {/* Pagination Slider */}
                 <Grid item xs={12}>
-                  <Box sx={{ p: 3, borderRadius: '14px', border: '1px solid var(--border)', bgcolor: 'rgba(255, 255, 255, 0.02)' }}>
+                  <Box sx={{ p: 2.5, borderRadius: 'var(--radius-inner)', border: '1px solid var(--border)', bgcolor: 'color-mix(in oklab, var(--ink) 2%, transparent)' }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                       <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.95rem', color: 'var(--text-h)' }}>
                         Entries Per Sitemap (Pagination)
                       </Typography>
                       <Chip 
                         label={`${sitemapSettings.sitemapEntriesPerPage} URLs / file`} 
-                        sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--primary)', bgcolor: 'rgba(99, 102, 241, 0.1)' }} 
+                        sx={{ fontWeight: 800, fontFamily: 'var(--sans)', color: 'var(--primary)', bgcolor: 'color-mix(in oklab, var(--accent) 10%, transparent)' }} 
                       />
                     </Box>
-                    <Typography sx={{ color: 'var(--text)', opacity: 0.82, fontSize: '0.82rem', fontFamily: 'var(--sans)', mb: 3 }}>
+                    <Typography sx={{ color: 'var(--text)', opacity: 0.82, fontSize: '0.82rem', fontFamily: 'var(--sans)', mb: 2.5 }}>
                       When a post type exceeds this limit, Frank SEO automatically generates paginated sitemaps (e.g. <code style={{ fontFamily: 'var(--mono)' }}>post-sitemap1.xml</code>, <code style={{ fontFamily: 'var(--mono)' }}>post-sitemap2.xml</code>) to prevent memory crashes on large databases.
                     </Typography>
                     <Slider
@@ -793,7 +868,7 @@ function Sitemap() {
                         { value: 1500, label: '1500' },
                         { value: 2000, label: '2000' },
                       ]}
-                      onChange={(e, val) => setSitemapSettings(prev => ({ ...prev, sitemapEntriesPerPage: val }))}
+                      onChange={(e, val) => updateSitemapState(prev => ({ ...prev, sitemapEntriesPerPage: val }))}
                       sx={{
                         mx: 1.5,
                         width: 'calc(100% - 24px)',
@@ -809,7 +884,7 @@ function Sitemap() {
 
                 {/* Exclude Post/Page IDs */}
                 <Grid item xs={12}>
-                  <Box sx={{ p: 3, borderRadius: '14px', border: '1px solid var(--border)', bgcolor: 'rgba(255, 255, 255, 0.02)' }}>
+                  <Box sx={{ p: 2.5, borderRadius: 'var(--radius-inner)', border: '1px solid var(--border)', bgcolor: 'color-mix(in oklab, var(--ink) 2%, transparent)' }}>
                     <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.95rem', color: 'var(--text-h)', mb: 0.5 }}>
                       Exclude Specific Post or Page IDs
                     </Typography>
@@ -820,11 +895,11 @@ function Sitemap() {
                       variant="outlined"
                       fullWidth
                       value={sitemapSettings.sitemapExcludePostIds || ''}
-                      onChange={(e) => setSitemapSettings(prev => ({ ...prev, sitemapExcludePostIds: e.target.value }))}
+                      onChange={(e) => updateSitemapState(prev => ({ ...prev, sitemapExcludePostIds: e.target.value }))}
                       placeholder="e.g. 14, 28, 105"
                       sx={{
                         '& .MuiOutlinedInput-root': {
-                          borderRadius: '12px',
+                          borderRadius: 'var(--radius-inner)',
                           fontFamily: 'var(--sans)',
                           fontSize: '0.9rem',
                           '& fieldset': { borderColor: 'var(--border)' },
@@ -838,7 +913,7 @@ function Sitemap() {
 
                 {/* Developer Extensibility Hooks */}
                 <Grid item xs={12}>
-                  <Box sx={{ p: 3, borderRadius: '14px', border: '1px solid var(--border)', bgcolor: 'rgba(255, 255, 255, 0.01)' }}>
+                  <Box sx={{ p: 2.5, borderRadius: 'var(--radius-inner)', border: '1px solid var(--border)', bgcolor: 'color-mix(in oklab, var(--ink) 1%, transparent)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1.5 }}>
                       <CodeIcon sx={{ color: 'var(--primary)', fontSize: 20 }} />
                       <Typography sx={{ fontWeight: 700, fontFamily: 'var(--sans)', fontSize: '0.92rem', color: 'var(--text-h)' }}>
@@ -884,19 +959,19 @@ function Sitemap() {
         </Box>
       ) : (
         /* Disabled State Panel */
-        <Box className="glass-panel" sx={{ p: 5, borderRadius: '20px', textAlign: 'center', border: '1px solid var(--border)' }}>
+        <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center', border: '1px solid var(--border)' }}>
           <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-h)', mb: 1 }}>
             XML Sitemap is currently disabled
           </Typography>
-          <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.88rem', fontFamily: 'var(--sans)', maxWidth: 500, mx: 'auto', mb: 3 }}>
+          <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.88rem', fontFamily: 'var(--sans)', maxWidth: 500, mx: 'auto', mb: 2.5 }}>
             Toggle the master switch above and click "Save Configuration" to activate high-performance Google-compliant XML sitemaps for your website.
           </Typography>
           <Button
             variant="contained"
-            onClick={() => setSitemapSettings(prev => ({ ...prev, enableSitemap: true }))}
+            onClick={() => updateSitemapState(prev => ({ ...prev, enableSitemap: true }))}
             sx={{
               py: 1,
-              px: 3,
+              px: 2.5,
               fontFamily: 'var(--sans)',
               fontWeight: 700,
               textTransform: 'none',
@@ -919,15 +994,15 @@ function Sitemap() {
           onClose={handleCloseToast} 
           severity={toast.severity} 
           sx={{ 
-            borderRadius: '12px', 
+            borderRadius: 'var(--radius-inner)', 
             fontFamily: 'var(--sans)', 
             fontWeight: 600,
             boxShadow: toast.severity === 'success' 
-              ? '0 8px 32px 0 rgba(16, 185, 129, 0.2)' 
-              : '0 8px 32px 0 rgba(239, 68, 68, 0.2)',
+              ? '0 8px 32px 0 color-mix(in oklab, var(--success) 20%, transparent)' 
+              : '0 8px 32px 0 color-mix(in oklab, var(--danger) 20%, transparent)',
             border: toast.severity === 'success' 
-              ? '1px solid rgba(16, 185, 129, 0.3)' 
-              : '1px solid rgba(239, 68, 68, 0.3)'
+              ? '1px solid color-mix(in oklab, var(--success) 30%, transparent)' 
+              : '1px solid color-mix(in oklab, var(--danger) 30%, transparent)'
           }}
         >
           {toast.message}

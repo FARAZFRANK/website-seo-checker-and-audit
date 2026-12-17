@@ -19,6 +19,11 @@ class Frank_SEO_Meta_Renderer {
 
 		// Front-end head meta tags
 		add_action( 'wp_head', array( $this, 'render_head_meta_tags' ), 2 );
+
+		// Core already prints canonical + robots meta. Filter those instead of
+		// echoing a second copy that crawlers may pick over ours.
+		add_filter( 'get_canonical_url', array( $this, 'filter_canonical_url' ), 10, 2 );
+		add_filter( 'wp_robots', array( $this, 'filter_wp_robots' ) );
 		
 		// Visual broken link highlighter for admins
 		add_action( 'wp_footer', array( $this, 'render_broken_links_highlighter' ) );
@@ -32,7 +37,9 @@ class Frank_SEO_Meta_Renderer {
 			$post_id = get_the_ID();
 			$custom_title = get_post_meta( $post_id, '_frank_seo_title', true );
 			if ( ! empty( $custom_title ) ) {
-				return esc_html( $custom_title );
+				// Do not escape here: WordPress escapes the title at output, so
+				// esc_html() produced visible &amp;amp; entities in <title>.
+				return $custom_title;
 			}
 		}
 		return $title;
@@ -46,10 +53,79 @@ class Frank_SEO_Meta_Renderer {
 			$post_id = get_the_ID();
 			$custom_title = get_post_meta( $post_id, '_frank_seo_title', true );
 			if ( ! empty( $custom_title ) ) {
-				$parts['title'] = esc_html( $custom_title );
+				$parts['title'] = $custom_title;
 			}
 		}
 		return $parts;
+	}
+
+	/**
+	 * Use the custom canonical through core instead of printing a second tag.
+	 *
+	 * @param string  $canonical_url Canonical URL computed by core.
+	 * @param WP_Post $post          Current post.
+	 * @return string
+	 */
+	public function filter_canonical_url( $canonical_url, $post ) {
+		if ( $post && ! empty( $post->ID ) ) {
+			$custom = get_post_meta( $post->ID, '_frank_seo_canonical', true );
+			if ( ! empty( $custom ) ) {
+				return $custom;
+			}
+		}
+		return $canonical_url;
+	}
+
+	/**
+	 * Merge our index/follow directives into core's robots array.
+	 *
+	 * @param array $robots Core robots directives.
+	 * @return array
+	 */
+	public function filter_wp_robots( $robots ) {
+		if ( ! is_singular() ) {
+			return $robots;
+		}
+
+		$post_id = get_the_ID();
+		if ( ! $post_id ) {
+			return $robots;
+		}
+
+		// Raw value: an empty string means the owner never made a choice, which is
+		// what lets the WooCommerce rule below tell "unset" from "Index".
+		$raw_index = (string) get_post_meta( $post_id, '_frank_seo_robots_index', true );
+		$index     = $raw_index ?: 'index';
+		$follow    = get_post_meta( $post_id, '_frank_seo_robots_follow', true ) ?: 'follow';
+
+		if ( 'noindex' === $index ) {
+			$robots['noindex'] = true;
+			unset( $robots['index'] );
+		}
+		if ( 'nofollow' === $follow ) {
+			$robots['nofollow'] = true;
+		unset( $robots['follow'] );
+		}
+
+		// Out-of-stock products: keep the page reachable for existing links but
+		// stop it competing in results. Only when the owner has not chosen a
+		// directive themselves — an explicit Index wins, and an explicit
+		// Nofollow is never flipped back to Follow.
+		$settings   = get_option( 'frank_seo_settings', array() );
+		$enable_woo = isset( $settings['enableWooCommerceSEO'] ) ? (bool) $settings['enableWooCommerceSEO'] : true;
+
+		if ( $enable_woo && '' === $raw_index && function_exists( 'is_product' ) && is_product() ) {
+			global $product;
+			if ( is_a( $product, 'WC_Product' ) && ! $product->is_in_stock() ) {
+				$robots['noindex'] = true;
+				if ( 'nofollow' !== $follow ) {
+					$robots['follow'] = true;
+				}
+				unset( $robots['index'] );
+			}
+		}
+
+		return $robots;
 	}
 
 	/**
@@ -106,15 +182,11 @@ class Frank_SEO_Meta_Renderer {
 			echo '<meta name="description" content="' . esc_attr( $meta_description ) . '" />' . "\n";
 		}
 
-		// Output robots meta
-		$robots_content = sprintf( '%s, %s', $robots_index, $robots_follow );
-		echo '<meta name="robots" content="' . esc_attr( $robots_content ) . '" />' . "\n";
-
-		// Output Canonical URL
+		// robots + canonical are emitted once, by core, via the filters registered
+		// in init() (filter_wp_robots / filter_canonical_url).
 		if ( empty( $canonical_url ) ) {
 			$canonical_url = get_permalink( $post_id );
 		}
-		echo '<link rel="canonical" href="' . esc_url( $canonical_url ) . '" />' . "\n";
 
 		// 2. Open Graph Tags (Facebook)
 		if ( $enable_og ) {

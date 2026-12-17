@@ -47,7 +47,10 @@ class Frank_SEO_Redirect_Manager {
 		$table_redirects = $wpdb->prefix . 'frank_seo_redirects';
 		
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$rule = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_redirects WHERE url_from = %s", $path ) );
+		// Match with and without the trailing slash: /old-post/ and /old-post are
+		// the same URL to a visitor, but were different rows here.
+		$alt_path = ( '/' === $path ) ? $path : ( '/' === substr( $path, -1 ) ? rtrim( $path, '/' ) : $path . '/' );
+		$rule = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_redirects WHERE url_from = %s OR url_from = %s", $path, $alt_path ) );
 
 		if ( $rule ) {
 			// Increment hits counter
@@ -122,13 +125,12 @@ class Frank_SEO_Redirect_Manager {
 			return;
 		}
 
-		// Calculate old and new paths
-		$old_url = get_permalink( $post_before->ID );
-		// Temporarily set post name to old one to get old permalink reliably
-		$post_after->post_name = $post_before->post_name;
-		$old_url = get_permalink( $post_after );
-		$post_after->post_name = $post_after->post_name; // Reset
-		$new_url = get_permalink( $post_after->ID );
+		// Calculate old and new paths.
+		// The previous version mutated $post_after back to the old slug and then
+		// read the same permalink twice, so $old_url === $new_url and no redirect
+		// was ever stored.
+		$old_url = get_permalink( $post_before );
+		$new_url = get_permalink( $post_after );
 
 		if ( ! $old_url || ! $new_url || $old_url === $new_url ) {
 			return;
@@ -148,10 +150,11 @@ class Frank_SEO_Redirect_Manager {
 				$wpdb->insert(
 					$table_redirects,
 					array(
-						'url_from' => $old_path,
-						'url_to'   => $new_path,
-						'status'   => '301',
-						'hits'     => 0,
+						'url_from'   => $old_path,
+						'url_to'     => $new_path,
+						'status'     => '301',
+						'hits'       => 0,
+						'created_at' => current_time( 'mysql' ),
 					)
 				);
 			} else {

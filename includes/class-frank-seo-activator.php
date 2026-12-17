@@ -17,6 +17,8 @@ class Frank_SEO_Activator {
 
 		$charset_collate = $wpdb->get_charset_collate();
 
+		self::migrate_ai_bot_blocker();
+
 		// Pages table
 		$table_pages = $wpdb->prefix . 'frank_audit_pages';
 		$sql_pages = "CREATE TABLE $table_pages (
@@ -27,7 +29,7 @@ class Frank_SEO_Activator {
 			errors_count mediumint(9) NOT NULL DEFAULT 0,
 			warnings_count mediumint(9) NOT NULL DEFAULT 0,
 			notices_count mediumint(9) NOT NULL DEFAULT 0,
-			last_scanned_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
+			last_scanned_at datetime DEFAULT NULL,
 			PRIMARY KEY  (page_id)
 		) $charset_collate;";
 
@@ -40,8 +42,8 @@ class Frank_SEO_Activator {
 			severity varchar(20) NOT NULL,
 			status varchar(20) NOT NULL DEFAULT 'Open',
 			details text NOT NULL,
-			first_detected_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
-			last_scanned_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
+			first_detected_at datetime DEFAULT NULL,
+			last_scanned_at datetime DEFAULT NULL,
 			PRIMARY KEY  (issue_id),
 			KEY page_id (page_id)
 		) $charset_collate;";
@@ -56,7 +58,7 @@ class Frank_SEO_Activator {
 			action varchar(50) NOT NULL,
 			old_value text NOT NULL,
 			new_value text NOT NULL,
-			created_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
+			created_at datetime DEFAULT NULL,
 			PRIMARY KEY  (history_id),
 			KEY issue_id (issue_id),
 			KEY page_id (page_id)
@@ -84,7 +86,7 @@ class Frank_SEO_Activator {
 			url_to varchar(2048) NOT NULL,
 			status int(3) NOT NULL DEFAULT 301,
 			hits bigint(20) unsigned NOT NULL DEFAULT 0,
-			created_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
+			created_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY url_from (url_from(255))
 		) $charset_collate;";
@@ -97,7 +99,7 @@ class Frank_SEO_Activator {
 			referer varchar(2048) DEFAULT NULL,
 			user_agent varchar(512) DEFAULT NULL,
 			hits bigint(20) unsigned NOT NULL DEFAULT 1,
-			last_hit datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,
+			last_hit datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY url (url(255))
 		) $charset_collate;";
@@ -110,7 +112,35 @@ class Frank_SEO_Activator {
 		dbDelta( $sql_redirects );
 		dbDelta( $sql_404 );
 
-		// Flush rewrite rules to register /sitemap.xml immediately
-		flush_rewrite_rules();
+		// Do NOT flush here. On the version-upgrade path this runs on init before
+		// the sitemap rules are registered, which wiped them until the user re-saved
+		// Permalinks. Flag it and flush on shutdown, after all rules exist.
+		update_option( 'frank_seo_flush_rewrite_rules', 1 );
+	}
+
+	/**
+	 * 1.2.1: the AI bot blocker used to be on by default and blocked a hardcoded
+	 * list. It now defaults to off with an explicit per-crawler list.
+	 *
+	 * Sites that were already blocking keep the exact same 16 user agents, so
+	 * their robots.txt does not change without a decision. Sites that had it off,
+	 * and fresh installs, start with nothing blocked.
+	 */
+	private static function migrate_ai_bot_blocker() {
+		$settings = get_option( 'frank_seo_settings', array() );
+
+		if ( empty( $settings ) || array_key_exists( 'aiBlockedBots', $settings ) ) {
+			return;
+		}
+
+		if ( ! class_exists( 'Frank_SEO_Bot_Blocker' ) ) {
+			require_once FRANK_SEO_AUDIT_DIR . 'includes/class-frank-seo-bot-blocker.php';
+		}
+
+		$was_enabled = ! empty( $settings['enableAiBotBlocker'] );
+
+		$settings['aiBlockedBots'] = $was_enabled ? Frank_SEO_Bot_Blocker::known_bot_names() : array();
+
+		update_option( 'frank_seo_settings', $settings );
 	}
 }

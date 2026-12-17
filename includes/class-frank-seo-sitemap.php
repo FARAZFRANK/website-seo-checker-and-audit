@@ -41,6 +41,29 @@ class Frank_SEO_Sitemap {
 		add_action( 'edited_term', array( $this, 'clear_cache' ) );
 		add_action( 'delete_term', array( $this, 'clear_cache' ) );
 		add_action( 'update_option_frank_seo_settings', array( $this, 'clear_cache' ) );
+
+		// Repair sitemap rewrite rules if a previous update wiped them.
+		add_action( 'wp_loaded', array( $this, 'maybe_flush_rules' ) );
+	}
+
+	/**
+	 * Self-heal missing rewrite rules.
+	 *
+	 * The old activate() flushed before these rules were registered, so an
+	 * upgrade could strip them and leave every sitemap URL returning 404 until
+	 * someone re-saved Permalinks. Detect that once per version and re-flush.
+	 */
+	public function maybe_flush_rules() {
+		if ( get_option( 'frank_seo_sitemap_rules_version' ) === FRANK_SEO_AUDIT_VERSION ) {
+			return;
+		}
+
+		$rules = get_option( 'rewrite_rules' );
+		if ( ! is_array( $rules ) || ! isset( $rules['sitemap_index\.xml$'] ) ) {
+			flush_rewrite_rules( false );
+		}
+
+		update_option( 'frank_seo_sitemap_rules_version', FRANK_SEO_AUDIT_VERSION );
 	}
 
 	/**
@@ -412,7 +435,8 @@ class Frank_SEO_Sitemap {
 		) );
 
 		if ( empty( $terms ) || is_wp_error( $terms ) ) {
-			return ( 1 === $page );
+			// Claiming success produced an empty <urlset> in the index.
+			return false;
 		}
 
 		echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
@@ -573,10 +597,9 @@ class Frank_SEO_Sitemap {
 			: array( 'post', 'page' );
 
 		// Filter configured by currently registered public post types
+		// No fallback to post/page here: that silently undid the user's choice
+		// when they deselected every post type. An empty list is a valid answer.
 		$result = array_intersect( $configured, array_keys( $all_public ) );
-		if ( empty( $result ) ) {
-			$result = array( 'post', 'page' );
-		}
 
 		return apply_filters( 'frank_seo_sitemap_post_types', array_values( $result ) );
 	}

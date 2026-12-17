@@ -22,10 +22,10 @@ import {
   InputLabel,
   Alert
 } from '@mui/material';
-import ReportProblemIcon from '@mui/icons-material/ReportProblem';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ClearAllIcon from '@mui/icons-material/ClearAll';
 import ShortcutIcon from '@mui/icons-material/Shortcut';
+import { Link } from 'react-router-dom';
 import { get404Logs, delete404Log, clear404Logs, saveRedirect } from '../api';
 
 function Logs404() {
@@ -128,23 +128,8 @@ function Logs404() {
 
   return (
     <Box sx={{ fontFamily: 'var(--sans)' }}>
-      {/* Banner */}
-      <Box
-        className="glass-panel"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          p: 3.5,
-          mb: 4.5,
-          borderRadius: '20px'
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Box className="metric-icon-bg" sx={{ bgcolor: 'rgba(239, 68, 68, 0.08)', color: 'var(--error)', mr: 2.5 }}>
-            <ReportProblemIcon sx={{ fontSize: 28 }} />
-          </Box>
-          <Box>
+      <Box className="page-head">
+        <Box>
             <Typography
               variant="h4"
               sx={{
@@ -160,7 +145,6 @@ function Logs404() {
             <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
               Monitor broken links and missing assets. Instantly convert hits into redirects to restore traffic.
             </Typography>
-          </Box>
         </Box>
         {logs.length > 0 && (
           <Button
@@ -173,12 +157,12 @@ function Logs404() {
               fontWeight: 600,
               textTransform: 'none',
               borderRadius: '10px',
-              border: '1px solid rgba(239, 68, 68, 0.2)',
+              border: '1px solid color-mix(in oklab, var(--danger) 20%, transparent)',
               color: 'var(--error)',
-              px: 3,
+              px: 2.5,
               py: 1.2,
               '&:hover': {
-                bgcolor: 'rgba(239, 68, 68, 0.04)',
+                bgcolor: 'color-mix(in oklab, var(--danger) 4%, transparent)',
                 border: '1px solid var(--error)'
               }
             }}
@@ -189,28 +173,31 @@ function Logs404() {
       </Box>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3, borderRadius: '12px', fontFamily: 'var(--sans)' }}>
+        <Alert severity="error" sx={{ mb: 2.5, borderRadius: 'var(--radius-inner)', fontFamily: 'var(--sans)' }}>
           {error}
         </Alert>
       )}
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 8, borderRadius: '20px' }}>
+        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
           <CircularProgress sx={{ color: 'var(--primary)' }} />
         </Box>
       ) : logs.length === 0 ? (
-        <Box className="glass-panel" sx={{ p: 5, borderRadius: '20px', textAlign: 'center' }}>
+        <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500, mb: 1 }}>
             No 404 hits logged.
           </Typography>
-          <Typography variant="body2" sx={{ color: 'var(--text)', opacity: 0.8, fontFamily: 'var(--sans)', maxWidth: '480px', mx: 'auto' }}>
+          <Typography variant="body2" sx={{ color: 'var(--text)', opacity: 0.8, fontFamily: 'var(--sans)', maxWidth: '480px', mx: 'auto', mb: 2 }}>
             When visitors request invalid paths or broken links on your site, they will be captured and reported here.
           </Typography>
+          <Button component={Link} to="/redirects" variant="outlined" size="small" startIcon={<ShortcutIcon />}>
+            Manage Redirects
+          </Button>
         </Box>
       ) : (
-        <TableContainer className="glass-panel" sx={{ borderRadius: '20px', overflow: 'hidden', mb: 5 }}>
+        <TableContainer className="glass-panel" sx={{ borderRadius: 'var(--radius)', overflowX: 'auto', mb: 3 }}>
           <Table>
-            <TableHead sx={{ background: 'rgba(239, 68, 68, 0.02)' }}>
+            <TableHead sx={{ background: 'color-mix(in oklab, var(--danger) 2%, transparent)' }}>
               <TableRow>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)' }}>Request Path (404)</TableCell>
                 <TableCell sx={{ fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-h)' }}>Referer</TableCell>
@@ -231,7 +218,7 @@ function Logs404() {
                     {row.user_agent}
                   </TableCell>
                   <TableCell align="center" sx={{ fontFamily: 'var(--sans)', fontWeight: 700, color: 'var(--text-h)' }}>{row.hits}</TableCell>
-                  <TableCell align="center" sx={{ fontFamily: 'var(--sans)', color: 'var(--text)', fontSize: '0.85rem' }}>
+                  <TableCell align="center" sx={{ fontFamily: 'var(--sans)', color: 'var(--text)', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
                     {new Date(row.last_hit).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
                   </TableCell>
                   <TableCell align="center">
@@ -268,7 +255,7 @@ function Logs404() {
         container={() => document.getElementById('frank-seo-audit-root')}
         PaperProps={{ 
           sx: { 
-            borderRadius: '16px', 
+            borderRadius: 'var(--radius)', 
             p: 1,
             bgcolor: 'var(--bg)',
             backgroundImage: 'none',
@@ -320,7 +307,7 @@ function Logs404() {
               </Select>
             </FormControl>
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
+          <DialogActions sx={{ px: 2.5, pb: 2 }}>
             <Button onClick={handleCloseRedirectDialog} sx={{ fontFamily: 'var(--sans)', textTransform: 'none', color: 'var(--text)' }}>
               Cancel
             </Button>
@@ -329,13 +316,13 @@ function Logs404() {
               variant="contained"
               disabled={submittingRedirect}
               sx={{
-                background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                background: 'var(--accent)',
                 color: '#fff',
                 fontFamily: 'var(--sans)',
                 fontWeight: 600,
                 textTransform: 'none',
                 borderRadius: '8px',
-                px: 3
+                px: 2.5
               }}
             >
               {submittingRedirect ? 'Redirecting...' : 'Create Redirect'}

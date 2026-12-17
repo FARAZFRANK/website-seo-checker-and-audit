@@ -7,6 +7,9 @@ async function runBuild() {
   await build({
     configFile: false,
     plugins: [react()],
+    // Relative asset URLs: the bundle lives in wp-content/plugins/<dir>/assets/dist,
+    // so an absolute /font.woff2 would resolve to the site root and 404.
+    base: './',
     build: {
       outDir: '../assets/dist',
       emptyOutDir: true,
@@ -50,6 +53,7 @@ async function runBuild() {
   await build({
     configFile: false,
     plugins: [react({ jsxRuntime: 'classic' })],
+    base: './',
     build: {
       outDir: '../assets/dist',
       emptyOutDir: false, // Keep index.js

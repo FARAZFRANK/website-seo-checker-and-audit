@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Frank Website SEO Checker And Audit
  * Description:       A complete on-page SEO audit plugin with a React-powered dashboard. Crawls pages, detects SEO issues, and maintains history.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Author:		  FARAZFRANK
  * Author URI:        https://wpfrank.com/
  * License:           GPL-2.0+
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 /**
  * Currently plugin version.
  */
-define( 'FRANK_SEO_AUDIT_VERSION', '1.2.0' );
+define( 'FRANK_SEO_AUDIT_VERSION', '1.2.1' );
 
 /**
  * Plugin directory path.
@@ -46,11 +46,55 @@ function frank_seo_audit_activate()
  */
 function frank_seo_audit_deactivate()
 {
-	// Require deactivator if needed in the future
+	// A scheduled event left behind fires against unloaded classes after
+	// deactivation (fatal on every run) and keeps emailing the owner.
+	wp_clear_scheduled_hook( 'frank_seo_scheduled_scan' );
+	delete_option( 'frank_seo_background_scan_queue' );
 }
 
 register_activation_hook(__FILE__, 'frank_seo_audit_activate');
 register_deactivation_hook(__FILE__, 'frank_seo_audit_deactivate');
+
+/**
+ * Load translations. The header declared a Text Domain but nothing loaded it.
+ */
+add_action( 'init', 'frank_seo_load_textdomain' );
+function frank_seo_load_textdomain() {
+	load_plugin_textdomain( 'frank-website-seo-checker-and-audit', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+}
+
+/**
+ * Tell visitors, in the site's own privacy policy, what the AI features send
+ * where. WordPress shows this text under Settings -> Privacy.
+ */
+add_action( 'admin_init', 'frank_seo_add_privacy_policy_content' );
+function frank_seo_add_privacy_policy_content() {
+	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+		return;
+	}
+
+	wp_add_privacy_policy_content(
+		'Frank Website SEO Checker And Audit',
+		wp_kses_post(
+			'<p>This plugin stores the SEO data it manages (titles, meta descriptions, canonical URLs, social images, focus keywords) in your own WordPress database.</p>' .
+			'<p>When a site administrator clicks an AI action (AI title and description suggestions, bulk generation, or a competitor strategy), the page title, a content excerpt, the focus keyword and the competitor URL are sent to the Google Gemini API at generativelanguage.googleapis.com. The request uses the API key entered on the plugin settings screen. Nothing is sent automatically, and no content leaves the site until an administrator clicks one of those buttons. Google processes those requests under the <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank">Google Privacy Policy</a>.</p>' .
+			'<p>Results from an AI request are cached on this site for 12 hours so the same page is not sent twice.</p>' .
+			'<p>Competitor audits fetch the competitor page and the links on it directly from this server. They make no AI request unless a strategy is generated.</p>' .
+			'<p>The 404 monitor stores the requested URL, its hit count and the visitor user agent so redirects can be suggested. It does not store IP addresses.</p>'
+		)
+	);
+}
+
+/**
+ * Flush rewrite rules once, after every component has registered its rules.
+ */
+add_action( 'shutdown', 'frank_seo_maybe_flush_rewrite_rules' );
+function frank_seo_maybe_flush_rewrite_rules() {
+	if ( get_option( 'frank_seo_flush_rewrite_rules' ) ) {
+		delete_option( 'frank_seo_flush_rewrite_rules' );
+		flush_rewrite_rules();
+	}
+}
 
 /**
  * Flush rewrite rules automatically when permalink structure changes.
@@ -142,6 +186,8 @@ function frank_seo_add_cron_schedules($schedules)
 add_action('frank_seo_scheduled_scan', 'frank_seo_run_scheduled_scan');
 function frank_seo_run_scheduled_scan()
 {
+	$settings = get_option( 'frank_seo_settings', array() );
+
 	$pages = get_posts(array(
 		'post_type' => array('post', 'page'),
 		'post_status' => 'publish',
@@ -149,9 +195,21 @@ function frank_seo_run_scheduled_scan()
 		'fields' => 'ids',
 	));
 
+	// Scheduled runs honour "Discover & Crawl XML Sitemaps" too.
+	if ( ! empty( $settings['xmlSitemaps'] ) ) {
+		$sitemap_post_ids = ( new Frank_SEO_Auditor() )->get_post_ids_from_sitemap();
+		$pages = array_values( array_unique( array_merge( (array) $pages, $sitemap_post_ids ) ) );
+	}
+
 	if (!empty($pages)) {
 		$auditor = new Frank_SEO_Auditor();
+		// Cron runs under a hard time limit. Audit as many pages as fit and let
+		// the next tick continue, instead of dying halfway through a big site.
+		$deadline = time() + 25;
 		foreach ($pages as $pid) {
+			if ( time() >= $deadline ) {
+				break;
+			}
 			$auditor->audit_post($pid);
 		}
 	}
