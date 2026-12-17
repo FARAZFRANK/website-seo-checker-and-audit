@@ -25,6 +25,7 @@ import {
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ClearAllIcon from '@mui/icons-material/ClearAll';
 import ShortcutIcon from '@mui/icons-material/Shortcut';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { Link } from 'react-router-dom';
 import { get404Logs, delete404Log, clear404Logs, saveRedirect } from '../api';
 
@@ -32,6 +33,8 @@ function Logs404() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [confirming, setConfirming] = useState(false);
   
   // Redirect dialog state (when creating redirect from 404 logs)
   const [redirectOpen, setRedirectOpen] = useState(false);
@@ -96,33 +99,36 @@ function Logs404() {
     setSubmittingRedirect(false);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this 404 log entry?')) {
-      return;
-    }
-    try {
-      const response = await delete404Log(id);
-      if (response.success) {
-        fetchLogsData();
-      }
-    } catch (err) {
-      console.error('Failed to delete log:', err);
-      setError('Could not delete log entry.');
-    }
+  const handleDelete = (id) => {
+    setConfirmAction({ type: 'delete', id });
   };
 
-  const handleClearAll = async () => {
-    if (!window.confirm('Are you sure you want to clear all 404 logs? This cannot be undone.')) {
-      return;
-    }
+  const handleClearAll = () => {
+    setConfirmAction({ type: 'clear_all' });
+  };
+
+  const handleConfirmExecute = async () => {
+    if (!confirmAction) return;
+    setConfirming(true);
     try {
-      const response = await clear404Logs();
+      const response =
+        confirmAction.type === 'clear_all'
+          ? await clear404Logs()
+          : await delete404Log(confirmAction.id);
       if (response.success) {
         fetchLogsData();
       }
+      setConfirmAction(null);
     } catch (err) {
-      console.error('Failed to clear logs:', err);
-      setError('Could not clear 404 logs.');
+      console.error('Failed to process 404 log action:', err);
+      setError(
+        confirmAction.type === 'clear_all'
+          ? 'Could not clear 404 logs.'
+          : 'Could not delete log entry.'
+      );
+      setConfirmAction(null);
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -329,6 +335,90 @@ function Logs404() {
             </Button>
           </DialogActions>
         </form>
+      </Dialog>
+
+      {/* Confirmation Dialog for Clear All / Delete Log */}
+      <Dialog
+        open={Boolean(confirmAction)}
+        onClose={() => !confirming && setConfirmAction(null)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 'var(--radius)',
+            p: 1,
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            color: 'var(--text-h)',
+            pb: 1,
+          }}
+        >
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 34,
+              height: 34,
+              borderRadius: '8px',
+              bgcolor: 'color-mix(in oklab, var(--danger, #b32d2e) 12%, transparent)',
+              color: 'var(--danger, #b32d2e)',
+              flexShrink: 0,
+            }}
+          >
+            <WarningAmberRoundedIcon fontSize="small" />
+          </Box>
+          {confirmAction?.type === 'clear_all' ? 'Clear All 404 Logs?' : 'Delete 404 Log Entry?'}
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', lineHeight: 1.55 }}>
+            {confirmAction?.type === 'clear_all'
+              ? 'Are you sure you want to clear all 404 logs? This action cannot be undone.'
+              : 'Are you sure you want to delete this 404 log entry?'}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+          <Button
+            onClick={() => setConfirmAction(null)}
+            disabled={confirming}
+            sx={{ fontFamily: 'var(--sans)', textTransform: 'none', color: 'var(--text)' }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleConfirmExecute}
+            disabled={confirming}
+            sx={{
+              fontFamily: 'var(--sans)',
+              fontWeight: 600,
+              textTransform: 'none',
+              borderRadius: '8px',
+              px: 2.25,
+              bgcolor: 'var(--danger, #b32d2e) !important',
+              color: '#ffffff !important',
+              boxShadow: 'none !important',
+              '&:hover': {
+                bgcolor: '#991b1b !important',
+                boxShadow: 'none !important',
+              },
+            }}
+          >
+            {confirming
+              ? 'Deleting...'
+              : confirmAction?.type === 'clear_all'
+                ? 'Clear All Logs'
+                : 'Delete'}
+          </Button>
+        </DialogActions>
       </Dialog>
     </Box>
   );

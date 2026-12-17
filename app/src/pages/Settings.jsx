@@ -1357,7 +1357,7 @@ function Settings() {
 
         {/* Right Columns - Schedules, Exclusions, Action Button */}
         <Grid item xs={12} lg={4}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, height: '100%' }}>
             {/* Schedule configuration */}
             <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
@@ -1431,8 +1431,52 @@ function Settings() {
               />
             </Box>
 
+            {/* Reset card */}
+            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center', borderColor: 'color-mix(in oklab, var(--danger) 20%, transparent)', borderWidth: '1px', borderStyle: 'solid' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: '#ef4444', mb: 1 }}>
+                Danger Zone
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 2.5 }}>
+                Completely reset all plugin data, including audit history, settings, and scanned pages. This action cannot be undone.
+              </Typography>
+              <Button
+                variant="contained"
+                color="error"
+                startIcon={<DeleteIcon />}
+                onClick={() => setOpenResetDialog(true)}
+                sx={{
+                  width: '100%',
+                  py: 1.5,
+                  fontSize: '0.95rem',
+                  fontFamily: 'var(--sans)',
+                  borderRadius: '10px',
+                  bgcolor: 'var(--danger, #b32d2e) !important',
+                  color: '#ffffff !important',
+                  borderColor: 'var(--danger, #b32d2e) !important',
+                  boxShadow: 'none !important',
+                  '&:hover': {
+                    bgcolor: '#991b1b !important',
+                    boxShadow: 'none !important',
+                  },
+                }}
+              >
+                Reset Plugin Data
+              </Button>
+            </Box>
+
             {/* Action card */}
-            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center' }}>
+            <Box
+              className="glass-panel"
+              sx={{
+                p: 2.5,
+                borderRadius: 'var(--radius)',
+                textAlign: 'center',
+                position: { xs: 'static', lg: 'sticky' },
+                top: { lg: 48 },
+                zIndex: 10,
+                boxShadow: { lg: '0 6px 20px oklch(10% 0.02 268 / 0.08) !important' },
+              }}
+            >
               <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 2.5 }}>
                 Double check your changes before applying. Saved settings will immediately control the next crawler sweep.
               </Typography>
@@ -1463,31 +1507,6 @@ function Settings() {
                   ✓ Settings saved at {lastSavedAt.toLocaleTimeString()}
                 </Typography>
               )}
-            </Box>
-
-            {/* Reset card */}
-            <Box className="glass-panel" sx={{ p: 2.5, borderRadius: 'var(--radius)', textAlign: 'center', borderColor: 'color-mix(in oklab, var(--danger) 20%, transparent)', borderWidth: '1px', borderStyle: 'solid' }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, fontFamily: 'var(--sans)', color: '#ef4444', mb: 1 }}>
-                Danger Zone
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', mb: 2.5 }}>
-                Completely reset all plugin data, including audit history, settings, and scanned pages. This action cannot be undone.
-              </Typography>
-              <Button
-                variant="outlined"
-                color="error"
-                startIcon={<DeleteIcon />}
-                onClick={() => setOpenResetDialog(true)}
-                sx={{
-                  width: '100%',
-                  py: 1.5,
-                  fontSize: '0.95rem',
-                  fontFamily: 'var(--sans)',
-                  borderRadius: '10px'
-                }}
-              >
-                Reset Plugin Data
-              </Button>
             </Box>
           </Box>
         </Grid>

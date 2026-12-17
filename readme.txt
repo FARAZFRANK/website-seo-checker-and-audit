@@ -1,39 +1,45 @@
 === Website SEO Checker & Site Audit – On-Page SEO, Schema Markup, Sitemap & Redirects ===
 Contributors: awordpresslife, razipathhan, hanif0991, muhammadshahid, fkfaisalkhan007, sharikkhan007, zishlife, FARAZFRANK
-Tags: seo, seo audit, schema, xml sitemap, redirects
+Tags: seo, seo audit, ai seo, schema, xml sitemap, redirects
 Requires at least: 5.8
 Tested up to: 7.1.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-On-page SEO audits, JSON-LD schema, XML sitemaps, 301 redirects, 404 monitoring, and broken link checking for WordPress. All features included free.
+AI-enabled WordPress SEO plugin: on-page SEO audits, Gemini AI meta & strategy generation, JSON-LD schema, XML sitemaps, 301/302/307 redirects, and 404 monitoring.
 
 == Description ==
 
-**Frank Website SEO Checker And Audit** is a WordPress SEO plugin that audits your published posts and pages, reports on-page SEO issues, and generates the technical output search engines rely on: JSON-LD schema markup, meta tags, XML sitemaps, and breadcrumbs. It also monitors broken links and 404 errors and lets you fix them with 301 redirects from the same dashboard.
+**Frank Website SEO Checker And Audit** is an **AI-enabled WordPress SEO plugin** that audits your published posts and pages, automates SEO metadata and competitor strategy using Google Gemini AI (optional BYOK), and generates the technical output search engines rely on: JSON-LD schema markup, meta tags, canonical URLs, robots directives, XML sitemaps, and breadcrumbs. It also monitors broken links and 404 errors and lets you fix them with 301/302/307 redirects from the same dashboard.
 
-Every feature listed below is included in the free version. There is no premium tier or paid upgrade.
+Every feature listed below is included in the free version.
 
-The audit runs entirely inside your WordPress admin on your own server. It does not send your content to third-party services.
+Core auditing runs entirely inside your WordPress admin on your own server. AI features are strictly optional and activate only when you add your own Google Gemini API key in Settings and click an AI action.
 
-= Key SEO Features & Functionality =
+= Key SEO & AI Features =
 
-* **Comprehensive SEO Audit** — Run a global scan on all published posts and pages to detect crucial SEO issues with a single click.
+* **AI Meta Title & Description Generator** — Automatically generate optimized SEO titles and meta descriptions right inside the post/page editor sidebar using your Google Gemini API key, with customizable AI writing tone/style.
+* **Bulk AI Meta Generation** — Generate and save SEO titles and meta descriptions for multiple posts and pages in one batch (up to 5 pages per run), with 12-hour caching to save API quota.
+* **AI Keyword Suggestions** — Extract and suggest relevant focus keywords directly from your page title and content.
+* **Competitor Analysis & AI Strategy** — Audit any competitor URL for on-page SEO issues and generate an AI-powered, impact-prioritized action plan to outrank it.
+* **Smart Gemini Flash Model Discovery** — Automatically discovers and caches available Gemini Flash models with fallback and rate-limit protection.
+* **Comprehensive SEO Audit** — Run a global scan on all published posts and pages (plus XML sitemap URLs) to detect crucial SEO issues with a single click.
 * **SEO Score & Analyzer** — Each page receives an automated SEO health score (0–100%). The scanner identifies missing meta titles, meta descriptions, heading structure problems, missing alt tags, and more.
-* **Broken Link Checker** — Automatically track all internal and outbound links on each page, complete with HTTP status code verification to catch broken links and 404s.
-* **Scheduled Scans & Email Reports** — Automate your SEO monitoring with Daily, Weekly, or Monthly background audits. Receive a beautifully formatted HTML report directly in your inbox.
-* **Dynamic XML Sitemaps** — Automatically generate and maintain up-to-date XML sitemaps to help Google, Bing, and other search engines discover and index your content faster.
-* **Redirect Manager & 404 Monitor** — Easily track 404 Not Found errors and create 301 permanent redirects to recover lost link equity and traffic.
-* **WooCommerce SEO Integration** — Boost your e-commerce sales. The plugin automatically injects Product Schema (JSON-LD) and OpenGraph pricing tags for your products.
-* **Local Business SEO** — Configure your business address, phone, and type to automatically generate LocalBusiness JSON-LD Schema.
-* **Advanced Schema Builder** — Craft custom JSON-LD Schema directly on your posts and pages. Automatically detects and builds Schema for WordPress FAQ blocks.
-* **Image SEO Optimizer** — Automatically injects missing `alt` attributes into images within your content based on the post title or keyword.
-* **AI Bot Blocker** — Protect your content by optionally blocking aggressive AI scrapers and bots from crawling your site.
-* **Breadcrumbs System** — Easily implement SEO-friendly breadcrumbs to improve site navigation and search engine understanding.
-* **Audit History & Bulk Actions** — Logs every scan and status change with timestamps. Select and delete multiple page audits or mark issues as "Fixed" or "Ignored".
-* **Extensive Settings Panel** — Complete control over crawl depth, crawl interval, schedule frequency, and the ability to toggle specific global integrations on or off.
+* **Broken Link Checker** — Track internal and outbound links on each page with HTTP status verification, crawl interval throttling, and wildcard URL exclusion patterns.
+* **Scheduled Scans & Email Reports** — Automate your SEO monitoring with Daily, Weekly, or Monthly background WP-Cron audits. Receive a formatted HTML report directly in your inbox (supports multiple recipients).
+* **Dynamic XML Sitemaps** — Automatically generate `/sitemap_index.xml`, paginated post/page/taxonomy sub-sitemaps, Google `<image:image>` tags, and a searchable XSLT stylesheet.
+* **Redirect Manager & 404 Monitor** — Track 404 Not Found hits, create 301/302/307 redirects with one click, and enable automatic 301 redirects when a published post slug changes.
+* **Per-Post Robots & Canonical Controls** — Set `noindex` and `nofollow` per post/page via the editor SEO Robots meta box, plus custom canonical URLs and `wp_robots` integration.
+* **WooCommerce SEO Integration** — Automatically injects Product Schema (JSON-LD) and OpenGraph pricing tags for WooCommerce products.
+* **Local Business SEO** — Configure your business name, address, phone, and type to automatically generate LocalBusiness JSON-LD Schema.
+* **Advanced Schema Builder** — Craft custom JSON-LD Schema directly on your posts and pages. Automatically detects and builds Schema for WordPress FAQ blocks (including Yoast and Rank Math FAQ blocks).
+* **Image SEO Optimizer** — Automatically injects missing `alt` attributes into images within your content based on the post title or SEO title.
+* **Granular AI Bot Blocker** — Opt-in `robots.txt` controls letting you block specific AI training and search crawlers individually.
+* **Breadcrumbs System** — Output SEO-friendly breadcrumbs and BreadcrumbList schema via `[frank_seo_breadcrumbs]` shortcode.
+* **Google Analytics 4 & Search Console** — Paste your GA4 Measurement ID and Google Search Console verification code directly in Settings.
+* **Audit History, Bulk Actions & Reset** — Logs every scan and status change with timestamps, supports bulk delete and Fixed/Ignored statuses, and includes a full plugin reset option in Danger Zone.
 
 = SEO Audit =
 
@@ -65,10 +71,18 @@ The audit runs entirely inside your WordPress admin on your own server. It does 
 
 * Log 404 Not Found requests as they happen and create 301 permanent redirects to recover traffic from moved or deleted URLs.
 
+= AI SEO Automation =
+
+* Configure your Google Gemini API key and preferred **AI Writing Style / Tone** in **Settings → AI Assistant**.
+* Inside the post/page editor sidebar, click **Generate with AI** to automatically create SEO-friendly titles and meta descriptions, or click **Suggest Keywords** to get keyword ideas from your content.
+* Use **Bulk AI Generation** to populate missing SEO titles and meta descriptions across up to 5 posts/pages at a time.
+* Open the **Competitor Analysis** tab on the Dashboard to audit a competitor URL and generate a prioritized AI action plan.
+
 = Additional Tools =
 
-* Fill in missing image alt attributes automatically, using the post title or keyword as the fallback value.
-* Optionally block known AI scraper bots from crawling your site.
+* Fill in missing image alt attributes automatically, using the post title or SEO title as the fallback value.
+* Optionally block specific known AI scraper bots from crawling your site via `robots.txt`.
+* Exclude specific URL wildcard patterns from audits and throttle link checks using the Crawl Interval setting.
 * Enable or disable each major integration individually in Settings.
 
 = Dashboard =
@@ -86,7 +100,12 @@ The audit runs entirely inside your WordPress admin on your own server. It does 
 
 = Privacy =
 
-All auditing is performed locally on your own server. No website data is sent to external APIs or third-party services. The only optional external connection is Google Analytics 4, which activates solely if you enter a GA4 Tracking ID in the settings yourself.
+Core SEO auditing, sitemaps, schema, and redirects run locally on your own server. No content leaves your site automatically.
+
+* **Google Gemini AI (Optional):** Only when an administrator adds a Gemini API key in Settings and explicitly clicks an AI action (single/bulk title & description generation or competitor strategy), the page title, content excerpt, focus keyword, and competitor URL are sent to the Google Gemini API (`generativelanguage.googleapis.com`). Results are cached locally for 12 hours.
+* **Competitor Audits:** Fetching a competitor page makes a direct HTTP request from your server to that URL.
+* **404 Monitor:** Stores the requested URL, hit count, referer, and user agent so redirects can be created; IP addresses are not stored.
+* **Google Analytics 4:** Activates only if you enter a GA4 Measurement ID in Settings.
 
 == Installation ==
 
@@ -139,11 +158,20 @@ Yes. The plugin includes a dynamic XML sitemap engine that keeps an up-to-date m
 = Can I re-audit a single page? =
 Yes. On the page details screen you can re-scan an individual page without running a full global audit.
 
+= How do the AI SEO features work and what can they automate? =
+When you add your own Google Gemini API key in **Settings → AI Assistant**, the plugin can automatically generate SEO meta titles and meta descriptions (both in the single post/page editor sidebar and in bulk for up to 5 pages at once), suggest focus keywords from your content, and create prioritized AI action plans from Competitor Analysis audits. You can also choose the AI writing tone/style in Settings.
+
+= Do I need a paid AI subscription to use this plugin? =
+No. All core SEO features (audits, broken link checking, XML sitemaps, schema markup, redirects, 404 monitor, breadcrumbs, and image alt optimization) work 100% without any API key. The AI features use a Bring-Your-Own-Key (BYOK) model and work with Google Gemini's free-tier API key as well as paid keys.
+
+= Can I control search engine indexing (noindex / nofollow) per post or page? =
+Yes. Each post and page includes a **Frank SEO Robots** meta box in the editor where you can toggle `noindex` and `nofollow`, plus configure custom canonical URLs and social metadata.
+
 = Does this plugin send my website data to external servers? =
-No. All auditing is performed locally on your server. No data is sent to external APIs or third-party services. The only external connection is Google Analytics 4, which is strictly optional and activates only if you manually enter your GA4 Tracking ID in the settings.
+Core auditing runs locally on your own server. Website content is only sent externally when you explicitly configure a Google Gemini API key and click an AI action (in which case the page title, excerpt, focus keyword, or competitor URL is sent to `generativelanguage.googleapis.com`), or if you optionally enable Google Analytics 4 by entering your GA4 ID.
 
 = How does the AI Bot Blocker work? =
-When enabled, the AI Bot Blocker adds crawl directives to your site intended to deter known AI scrapers (such as ChatGPT, Claude, and others) from crawling your content. Compliance depends on each bot respecting those directives.
+The AI Bot Blocker is opt-in (off by default). When enabled in Settings, you can select specific AI training and search crawlers (such as GPTBot, ClaudeBot, Google-Extended, CCBot, Bytespider, etc.) to disallow in your site's `robots.txt`. Compliance depends on each bot respecting `robots.txt` directives.
 
 = What PHP version is required? =
 PHP 7.4 or higher.
@@ -156,6 +184,16 @@ PHP 7.4 or higher.
 4. Global feature integration toggles in Settings
 
 == Changelog ==
+
+= 1.2.2 =
+* [2026-12-17]
+* Fix: Removed unwanted dark backdrop overlay on dropdown menus (`MuiBackdrop-root:not(.MuiBackdrop-invisible)`), removed double focus rings on menu items, and scoped MUI Popover/Menu/Modal/Popper portals inside `#frank-seo-audit-root` so selects render cleanly in both light and dark modes.
+* Fix: Fixed collapsible sidebar rail (`64px` collapsed width, MUI section icons, restored `📊` brand icon, bold `Frank SEO` branding with `v1.2.2` header pill badge, and eliminated top sticky gap via `overflow-x: clip`).
+* Fix: Restored Global Audit scan progress bar fill visibility by removing the `--accent-gradient: none` override.
+* Fix: Redirect Manager now executes configured 301/302/307 rules on all matching front-end requests (both 404 and live pages) and automatically normalizes pasted full URLs and WordPress subdirectory paths on save.
+* Improvement: Converted Sitemap `Copy URL` and `Test in Browser` links into proper outlined/contained buttons, made Settings `Apply Configurations` sticky across the full page height, styled `Reset Plugin Data` with solid danger red, and opened `Edit This Page` in a new tab.
+* Improvement: Replaced native browser `window.confirm` popups in 404 Monitor and Redirects with styled MUI confirmation dialogs.
+* Docs: Updated `readme.txt` and `README.md` with AI-enabled SEO features, Privacy disclosure, missing settings documentation, and AI + SEO FAQs.
 
 = 1.2.1 =
 * [2026-12-17]
@@ -256,6 +294,9 @@ PHP 7.4 or higher.
 * Settings panel with crawl configuration.
 
 == Upgrade Notice ==
+
+= 1.2.2 =
+UI/UX polish (dropdowns, collapsible icon rail, progress bar, sticky Settings action card, styled confirmation dialogs), live & normalized Redirect Manager fixes, and updated AI SEO documentation.
 
 = 1.2.1 =
 Major UI/UX refresh, Gemini AI bulk meta & keyword/strategy tools, per-post Robots meta box, granular AI Bot Blocker, and audit/cron stability fixes. Tested up to WordPress 7.1.2.

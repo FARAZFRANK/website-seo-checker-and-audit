@@ -1800,7 +1800,20 @@ class Frank_SEO_REST_API {
 		$table_redirects = $wpdb->prefix . 'frank_seo_redirects';
 
 		$id       = absint( $request->get_param( 'id' ) );
-		$url_from = '/' . ltrim( sanitize_text_field( $request->get_param( 'url_from' ) ), '/' );
+		$raw_from = trim( sanitize_text_field( $request->get_param( 'url_from' ) ) );
+		// If a full URL (or /http://...) was pasted into Source Path, extract just
+		// the path and strip the WordPress home subdirectory so it matches requests.
+		$raw_from = ltrim( $raw_from, '/' );
+		if ( preg_match( '#^https?://#i', $raw_from ) ) {
+			$parsed_from = wp_parse_url( $raw_from );
+			$raw_from    = isset( $parsed_from['path'] ) ? $parsed_from['path'] : '';
+		}
+		$raw_from  = '/' . ltrim( $raw_from, '/' );
+		$site_path = wp_parse_url( home_url(), PHP_URL_PATH );
+		if ( ! empty( $site_path ) && '/' !== $site_path && 0 === strpos( $raw_from, $site_path ) ) {
+			$raw_from = '/' . ltrim( substr( $raw_from, strlen( $site_path ) ), '/' );
+		}
+		$url_from = $raw_from;
 		$url_to   = sanitize_text_field( $request->get_param( 'url_to' ) );
 		$status   = absint( $request->get_param( 'status' ) ) ?: 301;
 

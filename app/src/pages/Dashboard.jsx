@@ -684,7 +684,6 @@ function Dashboard() {
                   height: '100%', 
                   width: `${scanProgress}%`, 
                   bgcolor: 'var(--primary)', 
-                  background: 'var(--accent-gradient)',
                   borderRadius: 4, 
                   transition: 'width 0.4s ease' 
                 }} 

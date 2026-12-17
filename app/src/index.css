@@ -178,7 +178,7 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   background: var(--paper);
   color: var(--ink-2);
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #frank-seo-audit-root .seo-dashboard-wrapper {
@@ -238,6 +238,12 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   border-radius: var(--radius-inner);
 }
 
+#frank-seo-audit-root .MuiMenuItem-root:focus-visible,
+#frank-seo-audit-root .MuiMenuItem-root.Mui-focusVisible {
+  box-shadow: none;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
 /* Figures are tabular everywhere; cents/secondary digits go muted. */
 .num,
 .MuiTableCell-root,
@@ -257,6 +263,38 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+.MuiMenu-paper,
+.MuiPopover-paper {
+  background: var(--paper-2, #ffffff) !important;
+  color: var(--ink, #1d2327) !important;
+  border: 1px solid var(--rule, #dcdcde) !important;
+  box-shadow: 0 8px 24px oklch(10% 0.02 268 / 0.14) !important;
+  border-radius: var(--radius-inner, 6px) !important;
+}
+
+.MuiMenu-list {
+  padding: 4px !important;
+}
+
+.MuiMenuItem-root {
+  border-radius: var(--radius-inner, 6px) !important;
+  font-size: 0.875rem !important;
+  color: var(--ink, #1d2327) !important;
+}
+
+.MuiMenuItem-root:hover {
+  background: color-mix(in oklab, var(--accent, #2271b1) 8%, transparent) !important;
+}
+
+.MuiMenuItem-root.Mui-selected {
+  background: color-mix(in oklab, var(--accent, #2271b1) 12%, transparent) !important;
+  font-weight: 600 !important;
+}
+
+.MuiMenuItem-root.Mui-selected:hover {
+  background: color-mix(in oklab, var(--accent, #2271b1) 16%, transparent) !important;
 }
 
 .seo-dashboard-wrapper .MuiPaper-root.MuiTableContainer-root,
@@ -526,7 +564,7 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   box-shadow: none !important;
 }
 
-.MuiBackdrop-root {
+.MuiBackdrop-root:not(.MuiBackdrop-invisible) {
   background: oklch(10% 0.02 268 / 0.7) !important;
   backdrop-filter: none !important;
 }
@@ -626,6 +664,7 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  transition: width 0.18s ease, flex-basis 0.18s ease, padding 0.18s ease;
 }
 
 .admin-bar #frank-seo-audit-root .rail {
@@ -633,25 +672,105 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
   height: calc(100vh - 32px);
 }
 
-.rail.is-collapsed {
-  width: 68px;
-  flex-basis: 68px;
+#frank-seo-audit-root .rail.is-collapsed {
+  width: 64px;
+  flex: 0 0 64px;
   padding: 18px 10px 16px;
 }
 
-.rail-mark {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 1.0625rem;
-  letter-spacing: -0.022em;
-  color: var(--ink);
-  line-height: 1.15;
+#frank-seo-audit-root .rail-mark-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  font-size: 1.5rem !important;
+  line-height: 1;
 }
 
-.rail-mark span {
-  display: block;
+#frank-seo-audit-root .rail.is-collapsed .rail-mark {
+  display: flex;
+  justify-content: center;
+}
+
+#frank-seo-audit-root .rail.is-collapsed .rail-link {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+#frank-seo-audit-root .rail.is-collapsed .rail-foot {
+  align-items: center;
+}
+
+#frank-seo-audit-root .rail.is-collapsed .rail-toggle {
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  border-radius: var(--radius-inner);
+}
+
+#frank-seo-audit-root .rail-icon {
+  font-size: 1.125rem !important;
+  flex: 0 0 auto;
+  opacity: 0.85;
+}
+
+#frank-seo-audit-root .rail-link.is-active .rail-icon {
+  opacity: 1;
+}
+
+.rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-version {
+  cursor: default;
   font-size: 0.75rem;
+}
+
+#frank-seo-audit-root .rail-mark {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1.15;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+#frank-seo-audit-root .rail-mark-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#frank-seo-audit-root .rail-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+#frank-seo-audit-root .rail-mark-sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
 }

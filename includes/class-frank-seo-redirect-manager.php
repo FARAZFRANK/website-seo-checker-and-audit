@@ -18,11 +18,11 @@ class Frank_SEO_Redirect_Manager {
 	}
 
 	/**
-	 * Intercepts 404 queries, performs redirection, or logs the request.
+	 * Intercepts front-end requests for configured redirections, or logs 404 hits.
 	 */
 	public function handle_redirects_and_404s() {
-		// Run only on front-end 404 requests
-		if ( ! is_404() ) {
+		// Never run inside wp-admin, AJAX, cron, or REST requests.
+		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return;
 		}
 
@@ -67,7 +67,12 @@ class Frank_SEO_Redirect_Manager {
 			exit;
 		}
 
-		// 2. If no rule is found, log this 404 hit
+		// 2. Log 404 hits only when the request actually resulted in a 404.
+		if ( ! is_404() ) {
+			return;
+		}
+
+		// If no rule is found, log this 404 hit
 		$table_404 = $wpdb->prefix . 'frank_seo_404_logs';
 		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
 		$user_agent = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';

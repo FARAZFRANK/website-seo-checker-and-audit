@@ -311,6 +311,8 @@ function PageDetail() {
                   variant="outlined"
                   startIcon={<EditNoteIcon />}
                   href={data.page.edit_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   title="Open this page in the WordPress editor"
                   sx={{
                     textTransform: 'none',

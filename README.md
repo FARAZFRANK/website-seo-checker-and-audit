@@ -1,24 +1,27 @@
 # Frank Website SEO Checker And Audit
 
-![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)
+![Version](https://img.shields.io/badge/version-1.2.2-blue.svg)
 ![WordPress](https://img.shields.io/badge/WordPress-5.8+-blue.svg)
 ![PHP](https://img.shields.io/badge/PHP-7.4+-blue.svg)
 ![License](https://img.shields.io/badge/license-GPLv2-green.svg)
 
-**Frank Website SEO Checker And Audit** provides a modern, single-page application (SPA) dashboard inside your WordPress admin to run on-page SEO audits across all your published posts and pages. It helps you monitor your website's SEO health, identify technical issues, and improve your search engine rankings without slowing down your server.
+**Frank Website SEO Checker And Audit** is an **AI-enabled WordPress SEO plugin** with a modern, single-page application (SPA) dashboard inside your WordPress admin. It automates on-page SEO audits, generates SEO meta titles, descriptions, and competitor strategies using Google Gemini AI (BYOK), and outputs JSON-LD schema, XML sitemaps, robots directives, breadcrumbs, and 301/302/307 redirects without slowing down your server.
 
 ## ✨ Key Features
 
+- **AI Meta Title & Description Generator (Gemini AI)** — Automatically generate SEO titles and meta descriptions in the editor sidebar or in bulk (up to 5 pages per batch) with customizable writing tone/style and 12-hour caching.
+- **AI Keyword Suggestions & Competitor Strategy** — Extract focus keyword suggestions from content and generate prioritized AI action plans from Competitor Analysis audits.
+- **Smart Gemini Flash Model Discovery** — Automatically discovers and caches available Gemini Flash models with fallback and rate-limit protection.
 - **Asynchronous Background Auditing** — Scan hundreds of pages automatically in the background without worrying about browser timeouts or tab-switching interruptions.
 - **Real-Time SEO Score (0–100%)** — Each page receives an automated SEO health score based on detected errors, warnings, and notices.
-- **Deep Issue Detection** — Identifies missing meta titles, meta descriptions, heading structure problems, missing alt tags, and more.
-- **Inbound & Outbound Link Audit** — Tracks all internal and external links on each page, verifying HTTP status codes to catch broken links.
-- **Audit History & Attribution** — Logs every scan and issue status change with timestamps and user attribution.
-- **Bulk Actions** — Select and delete multiple page audits at once.
-- **Interactive Filtering** — Sort by any column and filter pages by SEO score ranges (Excellent, Fair, Critical) and post types.
-- **Advanced Settings Panel** — Configure crawl depth, crawl interval, background schedule frequency (Daily/Weekly/Monthly), and toggle specific audit checks.
-- **Email Reporting** — Receive automated email summaries when scans complete, highlighting top issues.
-- **Modern UI** — Beautiful Glassmorphic React + Material UI interface featuring responsive design and Dark Mode support.
+- **Deep Issue & Link Audit** — Identifies missing meta titles, meta descriptions, heading structure problems, missing alt tags, and verifies internal/outbound HTTP link statuses with crawl interval throttling and wildcard URL exclusions.
+- **Dynamic XML Sitemaps** — Generates `/sitemap_index.xml`, paginated sub-sitemaps, Google `<image:image>` tags, non-empty taxonomy sitemaps, and a searchable XSLT stylesheet.
+- **Redirect Manager & 404 Monitor** — Logs 404 hits, creates 301/302/307 redirects, and auto-creates 301 redirects when published post slugs change.
+- **Per-Post Robots & Canonical Controls** — Editor Robots meta box (`noindex` / `nofollow`), `wp_robots` integration, and custom canonical URLs.
+- **Schema Markup, Image SEO & Breadcrumbs** — LocalBusiness JSON-LD, WooCommerce Product schema, FAQ block auto-schema, automatic missing image `alt` injection, and `[frank_seo_breadcrumbs]` shortcode.
+- **Granular AI Bot Blocker** — Opt-in `robots.txt` controls for blocking specific AI training/search crawlers individually.
+- **Audit History, Scheduling & Email Reports** — Logs scans and issue status changes with timestamps; supports Daily/Weekly/Monthly WP-Cron scans and multi-recipient HTML email reports.
+- **Modern UI** — Clean React + Material UI interface featuring Light & Dark Mode, collapsible icon rail, sortable/filterable tables, and a Danger Zone full reset option.
 
 ## 🚀 Installation
 
@@ -105,6 +108,13 @@ All endpoints require `manage_options` capability (admin only).
 | `POST`   | `/frank-seo/v1/issues/{id}/status`   | Update issue status         |
 | `GET`    | `/frank-seo/v1/settings`             | Get plugin settings         |
 | `POST`   | `/frank-seo/v1/settings`             | Update plugin settings      |
+| `POST`   | `/frank-seo/v1/seo-ai/generate`      | AI meta title & description |
+| `POST`   | `/frank-seo/v1/seo-ai/bulk`          | Bulk AI meta generation     |
+| `POST`   | `/frank-seo/v1/seo-ai/keywords`      | AI keyword suggestions      |
+| `POST`   | `/frank-seo/v1/competitor-strategy`  | AI competitor action plan   |
+| `GET/POST` | `/frank-seo/v1/redirects`          | List or save redirect rules |
+| `GET`    | `/frank-seo/v1/logs-404`             | List 404 monitor logs       |
+| `GET`    | `/frank-seo/v1/sitemap/metadata`     | XML sitemap status & stats  |
 
 ## 📊 Score Calculation
 
@@ -114,6 +124,14 @@ Score = 100 - (Errors × 15) - (Warnings × 5) - (Notices × 2)
 *Note: The score is securely clamped between 0 and 100.*
 
 ## 📝 Changelog
+
+### 1.2.2 (2026-12-17)
+- **Dropdown & Portal Fixes**: Restricted `.MuiBackdrop-root` overlay to modals only, cleaned up menu item focus rings, and scoped MUI `Popover`/`Menu`/`Modal`/`Popper` portals inside `#frank-seo-audit-root` for solid light/dark surface rendering.
+- **Collapsible Sidebar & Branding**: Fixed collapsed sidebar width (`64px`), added MUI section icons, restored the `📊` collapsed brand icon, moved the `v1.2.2` pill badge into the bold `Frank SEO` header, and removed the top sticky gap (`overflow-x: clip`).
+- **Progress Bar & Buttons**: Restored Global Audit scan progress bar fill visibility, converted Sitemap `Copy URL` / `Test in Browser` links into buttons, made Settings `Apply Configurations` sticky across the full page height, styled `Reset Plugin Data` with solid danger red, and opened `Edit This Page` in a new tab.
+- **Styled Confirmation Dialogs**: Replaced native browser `window.confirm` popups in 404 Monitor and Redirects with styled MUI confirmation dialogs.
+- **Redirect Manager Fixes**: Enabled configured redirects on all matching front-end URLs (live and 404) and normalized pasted full URLs + WordPress subdirectory prefixes in `save_redirect()`.
+- **Documentation**: Updated `readme.txt` and `README.md` with AI SEO automation details, Privacy disclosure, and AI + SEO FAQs.
 
 ### 1.2.1 (2026-12-17)
 - **UI/UX Redesign**: Refreshed the admin SPA dashboard, navigation rail, and Gutenberg/editor sidebar with a cleaner editorial layout, bundled Wix Madefor typography, and synced WordPress submenu highlighting.

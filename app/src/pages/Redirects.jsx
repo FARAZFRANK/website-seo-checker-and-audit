@@ -29,10 +29,13 @@ import SwapCallsIcon from '@mui/icons-material/SwapCalls';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { getRedirects, saveRedirect, deleteRedirect } from '../api';
 
 function Redirects() {
   const [redirects, setRedirects] = useState([]);
+  const [deleteId, setDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
@@ -112,19 +115,26 @@ function Redirects() {
     setSubmitting(false);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this redirect rule?')) {
-      return;
-    }
+  const handleDelete = (id) => {
+    setDeleteId(id);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteId) return;
+    setDeleting(true);
     try {
-      const response = await deleteRedirect(id);
+      const response = await deleteRedirect(deleteId);
       if (response.success) {
         setToast({ open: true, message: 'Redirect rule deleted.' });
         fetchRedirectsData();
       }
+      setDeleteId(null);
     } catch (err) {
       console.error('Failed to delete redirect:', err);
       setError('Could not delete redirect rule.');
+      setDeleteId(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -323,6 +333,79 @@ function Redirects() {
             </Button>
           </DialogActions>
         </form>
+      </Dialog>
+
+      {/* Delete Redirect Confirmation Dialog */}
+      <Dialog
+        open={Boolean(deleteId)}
+        onClose={() => !deleting && setDeleteId(null)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 'var(--radius)', p: 1 } }}
+      >
+        <DialogTitle
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            color: 'var(--text-h)',
+            pb: 1,
+          }}
+        >
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 34,
+              height: 34,
+              borderRadius: '8px',
+              bgcolor: 'color-mix(in oklab, var(--danger, #b32d2e) 12%, transparent)',
+              color: 'var(--danger, #b32d2e)',
+              flexShrink: 0,
+            }}
+          >
+            <WarningAmberRoundedIcon fontSize="small" />
+          </Box>
+          Delete Redirect Rule?
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', lineHeight: 1.55 }}>
+            Are you sure you want to delete this redirect rule? Visitors hitting the old URL will no longer be redirected.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+          <Button
+            onClick={() => setDeleteId(null)}
+            disabled={deleting}
+            sx={{ fontFamily: 'var(--sans)', textTransform: 'none', color: 'var(--text)' }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleConfirmDelete}
+            disabled={deleting}
+            sx={{
+              fontFamily: 'var(--sans)',
+              fontWeight: 600,
+              textTransform: 'none',
+              borderRadius: '8px',
+              px: 2.25,
+              bgcolor: 'var(--danger, #b32d2e) !important',
+              color: '#ffffff !important',
+              boxShadow: 'none !important',
+              '&:hover': {
+                bgcolor: '#991b1b !important',
+                boxShadow: 'none !important',
+              },
+            }}
+          >
+            {deleting ? 'Deleting...' : 'Delete Rule'}
+          </Button>
+        </DialogActions>
       </Dialog>
 
       <Snackbar

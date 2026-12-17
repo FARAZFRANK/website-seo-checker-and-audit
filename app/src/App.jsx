@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import HistoryIcon from '@mui/icons-material/History';
+import SwapCallsIcon from '@mui/icons-material/SwapCalls';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
@@ -12,13 +22,13 @@ import Logs404 from './pages/Logs404';
 import HowToUse from './pages/HowToUse';
 
 const MENU = [
-  { text: 'Dashboard', path: '/' },
-  { text: 'Audit history', path: '/history' },
-  { text: 'Redirects', path: '/redirects' },
-  { text: '404 monitor', path: '/404-monitor' },
-  { text: 'XML sitemap', path: '/sitemap' },
-  { text: 'Settings', path: '/settings' },
-  { text: 'How to use', path: '/how-to-use' },
+  { text: 'Dashboard', path: '/', Icon: DashboardOutlinedIcon },
+  { text: 'Audit history', path: '/history', Icon: HistoryIcon },
+  { text: 'Redirects', path: '/redirects', Icon: SwapCallsIcon },
+  { text: '404 monitor', path: '/404-monitor', Icon: WarningAmberOutlinedIcon },
+  { text: 'XML sitemap', path: '/sitemap', Icon: AccountTreeOutlinedIcon },
+  { text: 'Settings', path: '/settings', Icon: SettingsOutlinedIcon },
+  { text: 'How to use', path: '/how-to-use', Icon: HelpOutlineIcon },
 ];
 
 // WordPress submenu pages all render the same React root, so each slug maps to
@@ -192,6 +202,26 @@ function Layout() {
               },
             },
           },
+          MuiPopover: {
+            defaultProps: {
+              container: () => document.getElementById('frank-seo-audit-root'),
+            },
+          },
+          MuiMenu: {
+            defaultProps: {
+              container: () => document.getElementById('frank-seo-audit-root'),
+            },
+          },
+          MuiModal: {
+            defaultProps: {
+              container: () => document.getElementById('frank-seo-audit-root'),
+            },
+          },
+          MuiPopper: {
+            defaultProps: {
+              container: () => document.getElementById('frank-seo-audit-root'),
+            },
+          },
         },
         typography: {
           fontFamily: 'var(--font-body)',
@@ -213,26 +243,33 @@ function Layout() {
     <ThemeProvider theme={muiTheme}>
       <div className="seo-dashboard-wrapper" data-theme={theme}>
         <aside className={`rail${isCollapsed ? ' is-collapsed' : ''}`}>
-          {!isCollapsed && (
-            <div className="rail-mark">
-              Frank SEO
-              <span>Checker &amp; audit</span>
-            </div>
-          )}
+          <div className="rail-mark" title={`Frank SEO — Checker & audit v${window.frankSeoData?.version || '1.2.2'}`}>
+            {isCollapsed ? (
+              <span className="rail-mark-mini" role="img" aria-label="Frank SEO">📊</span>
+            ) : (
+              <>
+                <div className="rail-mark-row">
+                  <span>Frank SEO</span>
+                  <span className="rail-version-badge">v{window.frankSeoData?.version || '1.2.2'}</span>
+                </div>
+                <span className="rail-mark-sub">Checker &amp; audit</span>
+              </>
+            )}
+          </div>
 
           <nav className="rail-nav" aria-label="Plugin sections">
-            {MENU.map(item => {
-              const active = location.pathname === item.path;
+            {MENU.map(({ text, path, Icon }) => {
+              const active = location.pathname === path;
               return (
                 <Link
-                  key={item.path}
-                  to={item.path}
+                  key={path}
+                  to={path}
                   className={`rail-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'page' : undefined}
-                  title={item.text}
+                  title={text}
                 >
-                  <span className="rail-dot" aria-hidden="true" />
-                  {!isCollapsed && item.text}
+                  <Icon className="rail-icon" fontSize="small" aria-hidden="true" />
+                  {!isCollapsed && <span>{text}</span>}
                 </Link>
               );
             })}
@@ -242,19 +279,29 @@ function Layout() {
                 className="rail-link rail-link-pro"
                 title="SEO Reports & AI Engine"
               >
-                <span className="rail-dot" aria-hidden="true" />
-                {!isCollapsed && 'SEO Reports →'}
+                <AssessmentOutlinedIcon className="rail-icon" fontSize="small" aria-hidden="true" />
+                {!isCollapsed && <span>SEO Reports →</span>}
               </a>
             )}
           </nav>
 
           <div className="rail-foot">
-            <button type="button" className="rail-btn" onClick={toggleSidebar}>
-              {isCollapsed ? 'Expand' : 'Collapse'}
+            <button
+              type="button"
+              className="rail-btn rail-toggle"
+              onClick={toggleSidebar}
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isCollapsed ? (
+                <ChevronRightIcon fontSize="small" aria-hidden="true" />
+              ) : (
+                <>
+                  <ChevronLeftIcon fontSize="small" aria-hidden="true" />
+                  <span>Collapse</span>
+                </>
+              )}
             </button>
-            <span className="rail-btn" aria-hidden="true">
-              v{window.frankSeoData?.version || '1.2.1'}
-            </span>
           </div>
         </aside>
 

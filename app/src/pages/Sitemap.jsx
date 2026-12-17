@@ -345,25 +345,52 @@ function Sitemap() {
                 {sitemapUrl}
               </Typography>
             </Box>
-            <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, mt: 1.5 }}>
               <Button
                 size="small"
-                variant="text"
+                variant="outlined"
                 startIcon={<ContentCopyIcon sx={{ fontSize: '14px !important' }} />}
                 onClick={handleCopyUrl}
-                sx={{ textTransform: 'none', fontFamily: 'var(--sans)', fontSize: '0.78rem', color: copied ? '#059669' : 'var(--text)' }}
+                sx={{
+                  textTransform: 'none',
+                  fontFamily: 'var(--sans)',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  borderRadius: 'var(--radius-inner)',
+                  px: 1.5,
+                  borderColor: copied ? '#059669' : 'var(--border)',
+                  color: copied ? '#059669' : 'var(--text-h)',
+                  '&:hover': {
+                    borderColor: copied ? '#059669' : 'var(--primary)',
+                    bgcolor: 'color-mix(in oklab, var(--accent) 4%, transparent)',
+                  },
+                }}
               >
                 {copied ? 'Copied!' : 'Copy URL'}
               </Button>
               <Button
                 size="small"
-                variant="text"
+                variant="contained"
                 component="a"
                 href={sitemapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 startIcon={<OpenInNewIcon sx={{ fontSize: '14px !important' }} />}
-                sx={{ textTransform: 'none', fontFamily: 'var(--sans)', fontSize: '0.78rem', color: 'var(--primary)' }}
+                sx={{
+                  textTransform: 'none',
+                  fontFamily: 'var(--sans)',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  borderRadius: 'var(--radius-inner)',
+                  px: 1.5,
+                  bgcolor: 'var(--primary)',
+                  color: '#ffffff',
+                  boxShadow: 'none',
+                  '&:hover': {
+                    bgcolor: 'var(--accent-hi, #135e96)',
+                    boxShadow: 'none',
+                  },
+                }}
               >
                 Test in Browser
               </Button>
