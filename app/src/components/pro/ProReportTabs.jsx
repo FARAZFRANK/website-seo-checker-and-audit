@@ -324,10 +324,32 @@ export function DensityTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Average density', value: `${data?.average || 0} / 100 words` },
-          { label: 'High density pages', value: (data?.high || 0).toLocaleString(), tone: (data?.high || 0) > 0 ? 'danger' : 'ok' },
-          { label: 'No internal links', value: (data?.no_links || 0).toLocaleString(), tone: (data?.no_links || 0) > 0 ? 'warn' : 'ok' },
-          { label: 'Pages measured', value: (data?.measured || 0).toLocaleString() },
+          {
+            label: 'Average density',
+            value: `${data?.average || 0} / 100 words`,
+            hint: `Across ${(data?.measured || 0).toLocaleString()} measured pages`,
+          },
+          {
+            label: 'High density pages',
+            value: (data?.high || 0).toLocaleString(),
+            tone: (data?.high || 0) > 0 ? 'danger' : 'ok',
+            hint: (data?.high || 0) === 0
+              ? 'All pages ≤ 3.0 / 100 words (healthy)'
+              : 'Pages exceeding 3.0 links / 100 words',
+          },
+          {
+            label: 'No internal links',
+            value: (data?.no_links || 0).toLocaleString(),
+            tone: (data?.no_links || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.no_links || 0) === 0
+              ? 'Every page has 1+ internal links'
+              : 'Pages with 0 outbound internal links',
+          },
+          {
+            label: 'Pages measured',
+            value: (data?.measured || 0).toLocaleString(),
+            hint: 'Total audited pages with prose',
+          },
         ]}
       />
       <Typography variant="body2" sx={{ color: 'var(--ink-2)', mb: 2, maxWidth: 860 }}>

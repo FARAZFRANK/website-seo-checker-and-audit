@@ -61,6 +61,19 @@ export function ProKpiGrid({ cards }) {
           >
             {card.value}
           </Typography>
+          {card.hint && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'var(--muted)',
+                display: 'block',
+                mt: 0.5,
+                lineHeight: 1.35,
+              }}
+            >
+              {card.hint}
+            </Typography>
+          )}
         </Box>
       ))}
     </Box>
