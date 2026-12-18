@@ -73,10 +73,29 @@ export function OrphansTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Audited pages', value: total.toLocaleString() },
-          { label: 'Orphan pages', value: orphans.toLocaleString(), tone: orphans > 0 ? 'warn' : 'ok' },
-          { label: 'Orphan share', value: `${share}%` },
-          { label: 'In a menu only', value: (data?.menu_pages || 0).toLocaleString() },
+          {
+            label: 'Audited pages',
+            value: total.toLocaleString(),
+            hint: 'Total scanned & published pages',
+          },
+          {
+            label: 'Orphan pages',
+            value: orphans.toLocaleString(),
+            tone: orphans > 0 ? 'warn' : 'ok',
+            hint: orphans === 0
+              ? 'No orphan pages found (healthy)'
+              : '0 inbound links & not in menus',
+          },
+          {
+            label: 'Orphan share',
+            value: `${share}%`,
+            hint: 'Share of pages without internal links',
+          },
+          {
+            label: 'In a menu only',
+            value: (data?.menu_pages || 0).toLocaleString(),
+            hint: 'Linked via nav menu, not body copy',
+          },
         ]}
       />
       <Typography variant="body2" sx={{ color: 'var(--ink-2)', mb: 2, maxWidth: 860 }}>
@@ -171,12 +190,45 @@ export function CoverageTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Audited pages', value: (data?.total || 0).toLocaleString() },
-          { label: 'Content coverage', value: `${data?.coverage || 0}%` },
-          { label: 'Reachable (content/menu)', value: `${data?.nav_coverage || 0}%`, tone: 'ok' },
-          { label: 'No outbound link', value: (data?.no_outbound || 0).toLocaleString() },
-          { label: 'Broken links', value: broken.toLocaleString(), tone: broken > 0 ? 'danger' : 'ok' },
-          { label: 'Links not checked', value: unchecked.toLocaleString() },
+          {
+            label: 'Audited pages',
+            value: (data?.total || 0).toLocaleString(),
+            hint: 'Total scanned & published pages',
+          },
+          {
+            label: 'Content coverage',
+            value: `${data?.coverage || 0}%`,
+            hint: 'Linked from another page body',
+          },
+          {
+            label: 'Reachable (content/menu)',
+            value: `${data?.nav_coverage || 0}%`,
+            tone: 'ok',
+            hint: 'Includes homepage & nav menus',
+          },
+          {
+            label: 'No outbound link',
+            value: (data?.no_outbound || 0).toLocaleString(),
+            tone: (data?.no_outbound || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.no_outbound || 0) === 0
+              ? 'All pages link out (healthy)'
+              : 'Pages with 0 outbound internal links',
+          },
+          {
+            label: 'Broken links',
+            value: broken.toLocaleString(),
+            tone: broken > 0 ? 'danger' : 'ok',
+            hint: broken === 0
+              ? 'No broken links detected (healthy)'
+              : 'Links returning HTTP 400+',
+          },
+          {
+            label: 'Links not checked',
+            value: unchecked.toLocaleString(),
+            hint: unchecked === 0
+              ? 'All links verified'
+              : 'Skipped or probe incomplete',
+          },
         ]}
       />
       <Typography variant="body2" sx={{ color: 'var(--ink-2)', mb: 2, maxWidth: 880 }}>
@@ -222,11 +274,43 @@ export function AnchorsTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Internal links', value: (data?.total || 0).toLocaleString() },
-          { label: 'Empty anchors', value: (data?.empty || 0).toLocaleString(), tone: (data?.empty || 0) > 0 ? 'warn' : 'ok' },
-          { label: 'Generic anchors', value: (data?.generic_total || 0).toLocaleString() },
-          { label: 'Ambiguous anchors', value: (data?.ambiguous_total || 0).toLocaleString() },
-          { label: 'Over-long anchors', value: (data?.long_total || 0).toLocaleString() },
+          {
+            label: 'Internal links',
+            value: (data?.total || 0).toLocaleString(),
+            hint: 'Total internal links analyzed',
+          },
+          {
+            label: 'Empty anchors',
+            value: (data?.empty || 0).toLocaleString(),
+            tone: (data?.empty || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.empty || 0) === 0
+              ? 'No empty anchors (healthy)'
+              : 'Image-only or blank anchor links',
+          },
+          {
+            label: 'Generic anchors',
+            value: (data?.generic_total || 0).toLocaleString(),
+            tone: (data?.generic_total || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.generic_total || 0) === 0
+              ? 'No generic anchors (healthy)'
+              : 'Vague text like "click here"',
+          },
+          {
+            label: 'Ambiguous anchors',
+            value: (data?.ambiguous_total || 0).toLocaleString(),
+            tone: (data?.ambiguous_total || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.ambiguous_total || 0) === 0
+              ? 'No ambiguous anchors (healthy)'
+              : 'Same phrase pointing to multiple URLs',
+          },
+          {
+            label: 'Over-long anchors',
+            value: (data?.long_total || 0).toLocaleString(),
+            tone: (data?.long_total || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.long_total || 0) === 0
+              ? 'No over-long anchors (healthy)'
+              : 'Anchors longer than 60 chars',
+          },
         ]}
       />
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>
@@ -463,12 +547,46 @@ export function DepthTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Audited pages', value: (data?.total || 0).toLocaleString() },
-          { label: 'Shallow (Depth 0–1)', value: (dc.d0 + dc.d1).toLocaleString(), tone: 'ok' },
-          { label: 'Healthy (Depth 2–3)', value: dc.d2_3.toLocaleString() },
-          { label: 'Deep (Depth 4+)', value: dc.d4_plus.toLocaleString(), tone: dc.d4_plus > 0 ? 'warn' : 'ok' },
-          { label: 'Unreachable', value: dc.unreachable.toLocaleString(), tone: dc.unreachable > 0 ? 'danger' : 'ok' },
-          { label: 'Dead ends (0 out)', value: (data?.dead_ends || 0).toLocaleString(), tone: (data?.dead_ends || 0) > 0 ? 'warn' : 'ok' },
+          {
+            label: 'Audited pages',
+            value: (data?.total || 0).toLocaleString(),
+            hint: 'Total pages in link graph',
+          },
+          {
+            label: 'Shallow (Depth 0–1)',
+            value: (dc.d0 + dc.d1).toLocaleString(),
+            tone: 'ok',
+            hint: 'Homepage & top-level menu pages',
+          },
+          {
+            label: 'Healthy (Depth 2–3)',
+            value: dc.d2_3.toLocaleString(),
+            hint: 'Within ideal 3-click crawl depth',
+          },
+          {
+            label: 'Deep (Depth 4+)',
+            value: dc.d4_plus.toLocaleString(),
+            tone: dc.d4_plus > 0 ? 'warn' : 'ok',
+            hint: dc.d4_plus === 0
+              ? 'No deep pages (healthy)'
+              : '4+ clicks from homepage',
+          },
+          {
+            label: 'Unreachable',
+            value: dc.unreachable.toLocaleString(),
+            tone: dc.unreachable > 0 ? 'danger' : 'ok',
+            hint: dc.unreachable === 0
+              ? 'All pages reachable (healthy)'
+              : 'No path from homepage or menus',
+          },
+          {
+            label: 'Dead ends (0 out)',
+            value: (data?.dead_ends || 0).toLocaleString(),
+            tone: (data?.dead_ends || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.dead_ends || 0) === 0
+              ? 'No dead-end pages (healthy)'
+              : 'Pages with 0 outbound internal links',
+          },
         ]}
       />
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>
@@ -574,11 +692,43 @@ export function DuplicatesTab({ data, exportUrl }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Audited pages', value: (data?.total || 0).toLocaleString() },
-          { label: 'Duplicate title groups', value: (data?.duplicate_title || 0).toLocaleString(), tone: (data?.duplicate_title || 0) > 0 ? 'warn' : 'ok' },
-          { label: 'Duplicate desc groups', value: (data?.duplicate_desc || 0).toLocaleString(), tone: (data?.duplicate_desc || 0) > 0 ? 'warn' : 'ok' },
-          { label: 'Competing keywords', value: (data?.cannibalized_kw || 0).toLocaleString(), tone: (data?.cannibalized_kw || 0) > 0 ? 'danger' : 'ok' },
-          { label: 'Thin pages (<300 words)', value: (data?.thin_count || 0).toLocaleString(), tone: (data?.thin_count || 0) > 0 ? 'warn' : 'ok' },
+          {
+            label: 'Audited pages',
+            value: (data?.total || 0).toLocaleString(),
+            hint: 'Total scanned & published pages',
+          },
+          {
+            label: 'Duplicate title groups',
+            value: (data?.duplicate_title || 0).toLocaleString(),
+            tone: (data?.duplicate_title || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.duplicate_title || 0) === 0
+              ? 'All titles unique (healthy)'
+              : 'Groups sharing identical titles',
+          },
+          {
+            label: 'Duplicate desc groups',
+            value: (data?.duplicate_desc || 0).toLocaleString(),
+            tone: (data?.duplicate_desc || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.duplicate_desc || 0) === 0
+              ? 'All descriptions unique (healthy)'
+              : 'Groups sharing meta descriptions',
+          },
+          {
+            label: 'Competing keywords',
+            value: (data?.cannibalized_kw || 0).toLocaleString(),
+            tone: (data?.cannibalized_kw || 0) > 0 ? 'danger' : 'ok',
+            hint: (data?.cannibalized_kw || 0) === 0
+              ? 'No cannibalization (healthy)'
+              : 'Keywords targeted by multiple pages',
+          },
+          {
+            label: 'Thin pages (<300 words)',
+            value: (data?.thin_count || 0).toLocaleString(),
+            tone: (data?.thin_count || 0) > 0 ? 'warn' : 'ok',
+            hint: (data?.thin_count || 0) === 0
+              ? 'No thin pages (healthy)'
+              : 'Pages below 300 words',
+          },
         ]}
       />
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>

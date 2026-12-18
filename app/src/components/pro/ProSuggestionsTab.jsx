@@ -312,10 +312,27 @@ export default function ProSuggestionsTab({ data, onRefresh, onNotify }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Suggestions', value: (report.total || 0).toLocaleString() },
-          { label: 'Orphan pages covered', value: (report.orphans || 0).toLocaleString(), tone: 'ok' },
-          { label: 'Pages that would change', value: (report.pages || 0).toLocaleString() },
-          { label: 'Skipped: density high', value: (report.skipped_dense || 0).toLocaleString() },
+          {
+            label: 'Suggestions',
+            value: (report.total || 0).toLocaleString(),
+            hint: 'Available internal link opportunities',
+          },
+          {
+            label: 'Orphan pages covered',
+            value: (report.orphans || 0).toLocaleString(),
+            tone: 'ok',
+            hint: 'Orphan pages receiving link suggestions',
+          },
+          {
+            label: 'Pages that would change',
+            value: (report.pages || 0).toLocaleString(),
+            hint: 'Source pages where links can be added',
+          },
+          {
+            label: 'Skipped: density high',
+            value: (report.skipped_dense || 0).toLocaleString(),
+            hint: 'Pages already > 3.0 links / 100 words',
+          },
         ]}
       />
 

@@ -178,14 +178,61 @@ export default function ProExportsTab({ data, onRefresh, onNotify }) {
 
         <ProKpiGrid
           cards={[
-            { label: 'Average SEO score', value: `${summary.avg_score || 0}%` },
-            { label: 'Audited pages', value: (summary.total_pages || 0).toLocaleString() },
-            { label: 'Critical / Error issues', value: (summary.open_critical || 0).toLocaleString(), tone: (summary.open_critical || 0) > 0 ? 'danger' : 'ok' },
-            { label: 'Warning issues', value: (summary.open_warning || 0).toLocaleString(), tone: (summary.open_warning || 0) > 0 ? 'warn' : 'ok' },
-            { label: 'Orphan pages', value: (summary.orphans || 0).toLocaleString() },
-            { label: 'Reachable coverage', value: `${summary.coverage_pct || 0}%` },
-            { label: 'Deep (4+) / Unreachable', value: ((summary.deep_pages || 0) + (summary.unreachable || 0)).toLocaleString() },
-            { label: 'Duplicate / Thin / Broken', value: ((summary.dup_groups || 0) + (summary.thin_pages || 0) + (summary.broken_links || 0)).toLocaleString() },
+            {
+              label: 'Average SEO score',
+              value: `${summary.avg_score || 0}%`,
+              hint: 'Across all audited pages',
+            },
+            {
+              label: 'Audited pages',
+              value: (summary.total_pages || 0).toLocaleString(),
+              hint: 'Total scanned & published pages',
+            },
+            {
+              label: 'Critical / Error issues',
+              value: (summary.open_critical || 0).toLocaleString(),
+              tone: (summary.open_critical || 0) > 0 ? 'danger' : 'ok',
+              hint: (summary.open_critical || 0) === 0
+                ? 'No critical errors (healthy)'
+                : 'High-priority open errors',
+            },
+            {
+              label: 'Warning issues',
+              value: (summary.open_warning || 0).toLocaleString(),
+              tone: (summary.open_warning || 0) > 0 ? 'warn' : 'ok',
+              hint: (summary.open_warning || 0) === 0
+                ? 'No open warnings (healthy)'
+                : 'Medium-priority open warnings',
+            },
+            {
+              label: 'Orphan pages',
+              value: (summary.orphans || 0).toLocaleString(),
+              tone: (summary.orphans || 0) > 0 ? 'warn' : 'ok',
+              hint: (summary.orphans || 0) === 0
+                ? 'No orphan pages (healthy)'
+                : 'Pages with 0 inbound links',
+            },
+            {
+              label: 'Reachable coverage',
+              value: `${summary.coverage_pct || 0}%`,
+              hint: 'Via content or navigation menus',
+            },
+            {
+              label: 'Deep (4+) / Unreachable',
+              value: ((summary.deep_pages || 0) + (summary.unreachable || 0)).toLocaleString(),
+              tone: ((summary.deep_pages || 0) + (summary.unreachable || 0)) > 0 ? 'warn' : 'ok',
+              hint: ((summary.deep_pages || 0) + (summary.unreachable || 0)) === 0
+                ? 'All pages ≤ 3 clicks (healthy)'
+                : 'Pages needing shallower links',
+            },
+            {
+              label: 'Duplicate / Thin / Broken',
+              value: ((summary.dup_groups || 0) + (summary.thin_pages || 0) + (summary.broken_links || 0)).toLocaleString(),
+              tone: ((summary.dup_groups || 0) + (summary.thin_pages || 0) + (summary.broken_links || 0)) > 0 ? 'warn' : 'ok',
+              hint: ((summary.dup_groups || 0) + (summary.thin_pages || 0) + (summary.broken_links || 0)) === 0
+                ? 'No content/link issues (healthy)'
+                : 'Combined duplicate, thin & broken items',
+            },
           ]}
         />
 

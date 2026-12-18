@@ -221,9 +221,24 @@ export default function ProRepairTab({ data, exportUrl, onRefresh, onNotify }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Broken link occurrences', value: (data?.total || 0).toLocaleString(), tone: (data?.total || 0) > 0 ? 'danger' : 'ok' },
-          { label: 'Unique broken URLs', value: (data?.unique_urls || 0).toLocaleString() },
-          { label: 'Affected pages', value: (data?.affected_posts || 0).toLocaleString() },
+          {
+            label: 'Broken link occurrences',
+            value: (data?.total || 0).toLocaleString(),
+            tone: (data?.total || 0) > 0 ? 'danger' : 'ok',
+            hint: (data?.total || 0) === 0
+              ? 'No broken links found (healthy)'
+              : 'Total broken link instances across pages',
+          },
+          {
+            label: 'Unique broken URLs',
+            value: (data?.unique_urls || 0).toLocaleString(),
+            hint: 'Distinct URLs returning HTTP 400+',
+          },
+          {
+            label: 'Affected pages',
+            value: (data?.affected_posts || 0).toLocaleString(),
+            hint: 'Pages containing broken links',
+          },
         ]}
       />
 

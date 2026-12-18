@@ -168,10 +168,29 @@ export default function ProAiTab({ data, onRefresh, onNotify }) {
     <Box>
       <ProKpiGrid
         cards={[
-          { label: 'Active provider', value: providers[settings.active_provider]?.label || settings.active_provider || '—' },
-          { label: 'Engine status', value: settings.is_ready ? 'Ready' : 'Key needed', tone: settings.is_ready ? 'ok' : 'warn' },
-          { label: 'Requests today', value: Number(usage.count || 0).toLocaleString() },
-          { label: 'Last model used', value: usage.last_model || '—' },
+          {
+            label: 'Active provider',
+            value: providers[settings.active_provider]?.label || settings.active_provider || '—',
+            hint: 'Used by Gutenberg, Bulk & Link AI',
+          },
+          {
+            label: 'Engine status',
+            value: settings.is_ready ? 'Ready' : 'Key needed',
+            tone: settings.is_ready ? 'ok' : 'warn',
+            hint: settings.is_ready
+              ? 'API key configured & ready'
+              : 'Add an API key below to enable AI',
+          },
+          {
+            label: 'Requests today',
+            value: Number(usage.count || 0).toLocaleString(),
+            hint: 'Daily Pro AI actions count',
+          },
+          {
+            label: 'Last model used',
+            value: usage.last_model || '—',
+            hint: 'Most recent model invoked',
+          },
         ]}
       />
 
