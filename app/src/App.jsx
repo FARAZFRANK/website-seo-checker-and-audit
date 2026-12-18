@@ -9,6 +9,10 @@ import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import AddLinkIcon from '@mui/icons-material/AddLink';
+import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
@@ -20,13 +24,33 @@ import History from './pages/History';
 import Redirects from './pages/Redirects';
 import Logs404 from './pages/Logs404';
 import HowToUse from './pages/HowToUse';
+import ProReports from './pages/ProReports';
 
-const MENU = [
+const REPORT_TABS = new Set(['orphans', 'coverage', 'anchors', 'density', 'depth', 'duplicates']);
+
+const MENU_CORE_TOP = [
   { text: 'Dashboard', path: '/', Icon: DashboardOutlinedIcon },
   { text: 'Audit history', path: '/history', Icon: HistoryIcon },
+];
+
+const MENU_PRO_INSIGHTS = [
+  { text: 'SEO Reports', path: '/pro-reports?tab=orphans', tab: 'orphans', Icon: AssessmentOutlinedIcon, matchSet: REPORT_TABS },
+  { text: 'Link Suggestions', path: '/pro-reports?tab=suggestions', tab: 'suggestions', Icon: AddLinkIcon },
+  { text: 'Link Repair', path: '/pro-reports?tab=repair', tab: 'repair', Icon: BuildOutlinedIcon },
+];
+
+const MENU_TECH = [
   { text: 'Redirects', path: '/redirects', Icon: SwapCallsIcon },
   { text: '404 monitor', path: '/404-monitor', Icon: WarningAmberOutlinedIcon },
   { text: 'XML sitemap', path: '/sitemap', Icon: AccountTreeOutlinedIcon },
+];
+
+const MENU_PRO_TOOLS = [
+  { text: 'Exports & Report', path: '/pro-reports?tab=exports', tab: 'exports', Icon: DescriptionOutlinedIcon },
+  { text: 'AI Engine', path: '/pro-reports?tab=ai', tab: 'ai', Icon: AutoAwesomeOutlinedIcon },
+];
+
+const MENU_BOTTOM = [
   { text: 'Settings', path: '/settings', Icon: SettingsOutlinedIcon },
   { text: 'How to use', path: '/how-to-use', Icon: HelpOutlineIcon },
 ];
@@ -40,6 +64,7 @@ const SUBMENU_ROUTES = {
   'frank-seo-sitemap': '/sitemap',
   'frank-seo-settings': '/settings',
   'frank-seo-how-to-use': '/how-to-use',
+  'frank-seo-pro-reports': '/pro-reports',
 };
 
 const ROUTE_SUBMENU = {
@@ -50,6 +75,7 @@ const ROUTE_SUBMENU = {
   '/sitemap': 'frank-seo-sitemap',
   '/settings': 'frank-seo-settings',
   '/how-to-use': 'frank-seo-how-to-use',
+  '/pro-reports': 'frank-seo-pro-reports',
 };
 
 const SECTION_TITLES = {
@@ -60,6 +86,7 @@ const SECTION_TITLES = {
   '/sitemap': 'XML sitemap',
   '/settings': 'Settings',
   '/how-to-use': 'How to use',
+  '/pro-reports': 'SEO Reports & AI',
 };
 
 function Layout() {
@@ -243,46 +270,85 @@ function Layout() {
     <ThemeProvider theme={muiTheme}>
       <div className="seo-dashboard-wrapper" data-theme={theme}>
         <aside className={`rail${isCollapsed ? ' is-collapsed' : ''}`}>
-          <div className="rail-mark" title={`Frank SEO — Checker & audit v${window.frankSeoData?.version || '1.2.2'}`}>
+          <div
+            className="rail-mark"
+            title={
+              window.frankSeoData?.proActive
+                ? `Frank SEO Pro v${window.frankSeoData?.proVersion || '3.0.1'} (Core v${window.frankSeoData?.version || '1.2.2'})`
+                : `Frank SEO — Checker & audit v${window.frankSeoData?.version || '1.2.2'}`
+            }
+          >
             {isCollapsed ? (
               <span className="rail-mark-mini" role="img" aria-label="Frank SEO">📊</span>
             ) : (
               <>
                 <div className="rail-mark-row">
-                  <span>Frank SEO</span>
-                  <span className="rail-version-badge">v{window.frankSeoData?.version || '1.2.2'}</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>Frank SEO</span>
+                  <span className="rail-version-badge">
+                    v{window.frankSeoData?.proActive && window.frankSeoData?.proVersion
+                      ? window.frankSeoData.proVersion
+                      : (window.frankSeoData?.version || '1.2.2')}
+                  </span>
                 </div>
-                <span className="rail-mark-sub">Checker &amp; audit</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
+                  <span className="rail-mark-sub" style={{ marginTop: 0 }}>Checker &amp; audit</span>
+                  {window.frankSeoData?.proActive && (
+                    <span className="rail-pro-badge">PRO</span>
+                  )}
+                </div>
               </>
             )}
           </div>
 
           <nav className="rail-nav" aria-label="Plugin sections">
-            {MENU.map(({ text, path, Icon }) => {
-              const active = location.pathname === path;
+            {(() => {
+              const proActive = Boolean(window.frankSeoData?.proActive);
+              const currentTab =
+                new URLSearchParams(location.search).get('tab') ||
+                new URLSearchParams(window.location.search).get('tab') ||
+                'orphans';
+
+              const isItemActive = (item) => {
+                if (item.tab) {
+                  if (location.pathname !== '/pro-reports') return false;
+                  return item.matchSet ? item.matchSet.has(currentTab) : currentTab === item.tab;
+                }
+                return location.pathname === item.path;
+              };
+
+              const renderItem = (item, isPro = false) => {
+                const active = isItemActive(item);
+                const Icon = item.Icon;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`rail-link${isPro ? ' rail-link-pro' : ''}${active ? ' is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    title={item.text}
+                  >
+                    <Icon className="rail-icon" fontSize="small" aria-hidden="true" />
+                    {!isCollapsed && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', flex: 1, gap: 6, minWidth: 0 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.text}</span>
+                        {isPro && <span className="rail-item-pro-tag">PRO</span>}
+                      </span>
+                    )}
+                  </Link>
+                );
+              };
+
               return (
-                <Link
-                  key={path}
-                  to={path}
-                  className={`rail-link${active ? ' is-active' : ''}`}
-                  aria-current={active ? 'page' : undefined}
-                  title={text}
-                >
-                  <Icon className="rail-icon" fontSize="small" aria-hidden="true" />
-                  {!isCollapsed && <span>{text}</span>}
-                </Link>
+                <>
+                  {MENU_CORE_TOP.map((item) => renderItem(item, false))}
+                  {proActive && MENU_PRO_INSIGHTS.map((item) => renderItem(item, true))}
+                  {MENU_TECH.map((item) => renderItem(item, false))}
+                  {proActive && MENU_PRO_TOOLS.map((item) => renderItem(item, true))}
+                  <div className="rail-divider" role="separator" />
+                  {MENU_BOTTOM.map((item) => renderItem(item, false))}
+                </>
               );
-            })}
-            {window.frankSeoData?.proActive && window.frankSeoData?.proReportsUrl && (
-              <a
-                href={window.frankSeoData.proReportsUrl}
-                className="rail-link rail-link-pro"
-                title="SEO Reports & AI Engine"
-              >
-                <AssessmentOutlinedIcon className="rail-icon" fontSize="small" aria-hidden="true" />
-                {!isCollapsed && <span>SEO Reports →</span>}
-              </a>
-            )}
+            })()}
           </nav>
 
           <div className="rail-foot">
@@ -337,10 +403,10 @@ function Layout() {
               </strong>{' '}
               AI titles and the competitor strategies stay unavailable until you configure a key in{' '}
               <Link to="/settings">Settings</Link>
-              {window.frankSeoData?.proActive && window.frankSeoData?.proAiUrl ? (
+              {window.frankSeoData?.proActive ? (
                 <>
                   {' or '}
-                  <a href={window.frankSeoData.proAiUrl}>AI Engine</a>
+                  <Link to="/pro-reports?tab=ai">AI Engine</Link>
                 </>
               ) : null}
               .
@@ -356,6 +422,7 @@ function Layout() {
             <Route path="/sitemap" element={<Sitemap />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/how-to-use" element={<HowToUse />} />
+            <Route path="/pro-reports" element={<ProReports />} />
           </Routes>
         </div>
       </div>

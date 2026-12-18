@@ -1261,3 +1261,113 @@ body.frank-seo-fullbleed #wpbody-content > .update-nag {
 #frank-seo-audit-root .MuiInputBase-inputSizeSmall.MuiOutlinedInput-input.MuiSelect-select {
   padding: 6px 32px 6px 12px !important;
 }
+
+@media print {
+  #frank-seo-audit-root .rail,
+  #frank-seo-audit-root .topbar,
+  #frank-seo-audit-root .fsp-no-print {
+    display: none !important;
+  }
+  #frank-seo-audit-root .seo-dashboard-wrapper {
+    display: block !important;
+  }
+  #frank-seo-audit-root .main-col {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+#frank-seo-audit-root .pro-data-table .MuiTableCell-root:not(.MuiTableCell-paddingCheckbox) {
+  padding: 14px 16px !important;
+}
+
+#frank-seo-audit-root .rail-pro-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--accent, #2271b1);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+#frank-seo-audit-root .rail-divider {
+  height: 1px;
+  background: var(--rule);
+  margin: 8px 10px;
+}
+
+#frank-seo-audit-root .rail-item-pro-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* ---------- How To Use documentation readability ---------- */
+#frank-seo-audit-root .how-to-doc .MuiAccordionSummary-root.Mui-expanded {
+  border-bottom: 1px solid var(--rule);
+  background: color-mix(in oklab, var(--ink) 2%, transparent);
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root {
+  padding: 20px 24px 22px !important;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.68;
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root p {
+  margin: 0 0 12px;
+  max-width: 840px;
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root p:first-child {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root ul {
+  list-style: disc !important;
+  padding-left: 22px !important;
+  margin: 8px 0 16px !important;
+  max-width: 840px;
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root li {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root li::marker {
+  color: var(--accent);
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root p:last-child:not(:first-child) {
+  margin-top: 14px;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+
+#frank-seo-audit-root .how-to-doc .MuiAccordionDetails-root code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 0.85em;
+}

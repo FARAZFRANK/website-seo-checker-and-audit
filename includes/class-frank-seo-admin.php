@@ -332,12 +332,11 @@ class Frank_SEO_Admin {
 	}
 
 	/**
-	 * Add a screen-scoped body class on Free SPA pages so WP's 20px left gutter can be removed cleanly.
+	 * Allowed admin page slugs that share the React SPA shell.
 	 *
-	 * @param string $classes Existing admin body classes.
-	 * @return string
+	 * @return array
 	 */
-	public function filter_admin_body_class( $classes ) {
+	private function get_spa_allowed_pages() {
 		$allowed_pages = array(
 			'frank-seo-audit',
 			'frank-seo-how-to-use',
@@ -347,6 +346,22 @@ class Frank_SEO_Admin {
 			'frank-seo-settings',
 			'frank-seo-sitemap',
 		);
+
+		if ( defined( 'FRANK_SEO_PRO_VERSION' ) ) {
+			$allowed_pages[] = 'frank-seo-pro-reports';
+		}
+
+		return $allowed_pages;
+	}
+
+	/**
+	 * Add a screen-scoped body class on Free SPA pages so WP's 20px left gutter can be removed cleanly.
+	 *
+	 * @param string $classes Existing admin body classes.
+	 * @return string
+	 */
+	public function filter_admin_body_class( $classes ) {
+		$allowed_pages = $this->get_spa_allowed_pages();
 
 		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( '' !== $current_page && in_array( $current_page, $allowed_pages, true ) ) {
@@ -361,17 +376,7 @@ class Frank_SEO_Admin {
 	 */
 	public function enqueue_styles_and_scripts( $hook_suffix ) {
 		// Only load assets on our plugin pages
-		$allowed_pages = array(
-			'frank-seo-audit',
-			'frank-seo-how-to-use',
-			'frank-seo-history',
-			'frank-seo-redirects',
-			'frank-seo-404-monitor',
-			'frank-seo-settings',
-		);
-
-		// The sitemap screen is a registered submenu, so it needs the same bundle.
-		$allowed_pages[] = 'frank-seo-sitemap';
+		$allowed_pages = $this->get_spa_allowed_pages();
 
 		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 
@@ -407,9 +412,12 @@ class Frank_SEO_Admin {
 		// Localize script to pass data to React
 		wp_localize_script( 'frank-seo-audit-js', 'frankSeoData', array(
 			'api_url'       => esc_url_raw( rest_url( 'frank-seo/v1/' ) ),
+			'pro_api_url'   => esc_url_raw( rest_url( 'frank-seo-pro/v1/' ) ),
+			'admin_url'     => esc_url_raw( admin_url() ),
 			'nonce'         => wp_create_nonce( 'wp_rest' ),
 			'version'       => FRANK_SEO_AUDIT_VERSION,
 			'proActive'     => defined( 'FRANK_SEO_PRO_VERSION' ),
+			'proVersion'    => defined( 'FRANK_SEO_PRO_VERSION' ) ? FRANK_SEO_PRO_VERSION : '',
 			'proReportsUrl' => esc_url_raw( admin_url( 'admin.php?page=frank-seo-pro-reports' ) ),
 			'proAiUrl'      => esc_url_raw( admin_url( 'admin.php?page=frank-seo-pro-reports&tab=ai' ) ),
 		) );

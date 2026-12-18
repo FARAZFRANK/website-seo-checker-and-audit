@@ -11,6 +11,36 @@ import MapIcon from '@mui/icons-material/Map';
 import TuneIcon from '@mui/icons-material/Tune';
 import ContactSupportIcon from '@mui/icons-material/ContactSupport';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import AddLinkIcon from '@mui/icons-material/AddLink';
+import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
+
+function ProTag() {
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        px: 0.75,
+        py: 0.2,
+        borderRadius: '4px',
+        bgcolor: 'var(--accent, #2271b1)',
+        color: '#ffffff',
+        fontSize: '10px',
+        fontWeight: 700,
+        letterSpacing: '0.05em',
+        lineHeight: 1.2,
+        verticalAlign: 'middle',
+      }}
+    >
+      PRO
+    </Box>
+  );
+}
 
 function TabPanel(props) {
   const { children, value, index, ...other } = props;
@@ -48,7 +78,7 @@ function HowToUse() {
   };
 
   return (
-    <Box sx={{ fontFamily: 'var(--sans)' }}>
+    <Box className="how-to-doc" sx={{ fontFamily: 'var(--sans)' }}>
       <Box className="page-head" sx={{ display: 'block' }}>
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, color: 'var(--text-h)', fontFamily: 'var(--sans)' }}>
           How To Use Frank SEO
@@ -81,6 +111,14 @@ function HowToUse() {
           <Tab label="404 monitor" />
           <Tab label="XML sitemap" />
           <Tab label="Settings" />
+          <Tab
+            label={
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                <span>Pro Features</span>
+                <ProTag />
+              </Box>
+            }
+          />
           <Tab label="Support" />
         </Tabs>
       </Box>
@@ -402,9 +440,192 @@ function HowToUse() {
       </TabPanel>
 
       {/* =========================================
-          SUPPORT TAB 
+          PRO FEATURES TAB 
       ========================================= */}
       <TabPanel value={value} index={6}>
+        <Accordion defaultExpanded sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <AssessmentOutlinedIcon sx={{ color: 'var(--primary)' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Internal Linking Reports (Orphan Pages, Link Coverage, Anchor Text &amp; Density)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Analyzes every scanned page and internal link to uncover <strong>Orphan Pages</strong> (0 inbound links and not in menus), <strong>Link Coverage</strong> (inbound/outbound counts per page), <strong>Anchor Text Quality</strong> (empty, generic like &ldquo;click here&rdquo;, ambiguous, or over-long &gt;60 chars), and <strong>Link Density</strong> (internal links per 100 words).
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>First run a site scan from <strong>Dashboard</strong> so Pro has fresh page and link data.</li>
+              <li style={{ marginBottom: '8px' }}>Open <strong>SEO Reports</strong> in the sidebar and switch between <strong>Orphan Pages</strong>, <strong>Link Coverage</strong>, <strong>Anchor Text</strong>, and <strong>Link Density</strong> tabs.</li>
+              <li style={{ marginBottom: '8px' }}>Use the search bar, status/score filters, column sorting, and <strong>Export CSV</strong> button on any report.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Eliminates hidden orphan pages, prevents over-linking penalties, and ensures descriptive anchor text passes clear relevance signals to Google.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <HubOutlinedIcon sx={{ color: '#8b5cf6' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Click Depth &amp; Topic Clusters
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Calculates the shortest internal link path from your homepage (Depth 0) or main navigation menus (Depth 1) to every audited page, groups pages into topic clusters/site sections, and highlights <strong>Deep (4+)</strong>, <strong>Unreachable</strong>, and <strong>Dead-end</strong> (0 outbound links) pages.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Go to <strong>SEO Reports &rarr; Click Depth</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Review <strong>Topic clusters &amp; site sections</strong> to see reachability percentages, <strong>Top internal link hubs</strong> to find your strongest authority pages, and filter <strong>All pages by click depth</strong> for Deep or Unreachable URLs.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Helps search engines crawl important pages within 3 clicks and distributes link equity evenly across your site architecture.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <ContentCopyOutlinedIcon sx={{ color: '#f59e0b' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Content &amp; Duplicates Audit (Cannibalization &amp; Thin Content)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Detects pages sharing identical SEO/post titles, duplicate meta descriptions, competing focus/target keywords (<strong>Keyword Cannibalization</strong>), and <strong>Thin Content</strong> pages below 300 words.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Open <strong>SEO Reports &rarr; Content &amp; Duplicates</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Edit</strong> next to any competing page to differentiate its title, description, or focus keyword, or expand thin pages with helpful content.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Stops your own pages from competing against each other in search results and improves overall site content quality.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <AddLinkIcon sx={{ color: '#10b981' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Internal Link Suggestions, Target Keywords &amp; Ignore Rules
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Scans your content for natural link opportunities (prioritizing your target/focus keywords first, then page titles/slugs), lets you edit anchor phrases inline, optionally draft natural sentences with AI, apply links in bulk, and undo any batch safely.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Link Suggestions</strong> in the sidebar.</li>
+              <li style={{ marginBottom: '8px' }}>Optionally expand <strong>Target keywords for destination pages</strong> to add custom phrases, or <strong>Ignore rules &amp; excluded pages</strong> to skip specific anchors, post IDs, or post types.</li>
+              <li style={{ marginBottom: '8px' }}>Select rows, tweak anchor text if needed (or click <strong>Draft sentence (AI)</strong>), and click <strong>Insert Selected</strong>. Use <strong>Undo last batch</strong> anytime to revert edits cleanly.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Builds a strong internal link graph in minutes instead of manually editing dozens of posts, while keeping full WordPress revision safety.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <BuildOutlinedIcon sx={{ color: '#ef4444' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Link Repair (Bulk URL Replacer &amp; Broken-Link Inline Fixer)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Provides a safe <strong>Bulk URL Link Replacer</strong> (protected against HTML comments and code blocks) and a <strong>Broken Links Inline Fixer</strong> for HTTP 400+ links found during audits — supporting per-row Replace, Unlink, Bulk Unlink, and full Undo.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Link Repair</strong> in the sidebar.</li>
+              <li style={{ marginBottom: '8px' }}>For bulk URL migrations, enter the old URL, new URL, choose <em>Normalized</em> or <em>Exact</em> matching, click <strong>Preview Matches</strong>, and then <strong>Replace URLs Across Posts</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>In the broken links table below, paste a replacement URL and click <strong>Replace</strong>, click <strong>Unlink</strong>, or select multiple rows for <strong>Bulk Unlink</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Fixes dead links and outdated URLs site-wide in seconds without risky raw database search-and-replace queries.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <DescriptionOutlinedIcon sx={{ color: '#0ea5e9' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                CSV Exports (8 Datasets) &amp; White-Label Executive Report
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Lets you download UTF-8 CSV spreadsheets (with formula neutralization) across 8 datasets (Orphans, Coverage, Anchors, Density, Click Depth, Duplicates, Broken Links, Priority Issues) and generate a branded, print-ready <strong>Executive SEO Report</strong>.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Exports &amp; Report</strong> in the sidebar.</li>
+              <li style={{ marginBottom: '8px' }}>Download any dataset CSV button, expand <strong>Customize White-Label Executive Report Branding</strong> to add your Agency Name, Client Name, and Summary Note, then click <strong>Print / Save Executive Report as PDF</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Perfect for agencies and freelancers delivering client-ready PDF audits and spreadsheet deep-dives.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <AutoAwesomeIcon sx={{ color: '#ec4899' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Multi-Provider BYOK AI Engine (OpenAI, Claude, Gemini &amp; Custom)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Extends Frank SEO&rsquo;s AI tools (Gutenberg Meta Assistant, Bulk Meta Generator, Competitor Strategy, and Link Sentence Drafting) to support <strong>OpenAI</strong>, <strong>Anthropic Claude</strong>, <strong>Google Gemini</strong>, and any <strong>OpenAI-compatible endpoint</strong> (OpenRouter, Groq, Mistral, DeepSeek, or local Ollama / LM Studio) with model auto-discovery and fallback routing.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Click <strong>AI Engine</strong> in the sidebar.</li>
+              <li style={{ marginBottom: '8px' }}>Enter your API key in the desired provider card (keys stay strictly on your WordPress server), pick a model or click <strong>Refresh available models</strong>, select your <strong>Active model engine</strong>, click <strong>Save AI Settings</strong>, and verify with <strong>Test Active Connection</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Gives you full freedom to use your preferred AI model or local LLM with zero vendor lock-in.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+      </TabPanel>
+
+      {/* =========================================
+          SUPPORT TAB 
+      ========================================= */}
+      <TabPanel value={value} index={7}>
         <Accordion defaultExpanded sx={accordionStyle}>
           <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

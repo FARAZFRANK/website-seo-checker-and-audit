@@ -161,5 +161,63 @@ export const clearSitemapCache = async () => {
   return response.data;
 };
 
+// --- Pro Plugin REST Client (frank-seo-pro/v1) ---
+const proApiClient = axios.create({
+  baseURL: apiSettings.pro_api_url || `${window.location.origin}/wp-json/frank-seo-pro/v1/`,
+  headers: {
+    'X-WP-Nonce': apiSettings.nonce,
+    'Content-Type': 'application/json'
+  }
+});
+
+export const getProOrphans = async () => (await proApiClient.get('orphans')).data;
+export const getProCoverage = async () => (await proApiClient.get('coverage')).data;
+export const getProAnchors = async () => (await proApiClient.get('anchors')).data;
+export const getProDensity = async () => (await proApiClient.get('density')).data;
+export const getProGraph = async () => (await proApiClient.get('graph')).data;
+export const getProDuplicates = async () => (await proApiClient.get('duplicates')).data;
+export const getProBrokenLinks = async () => (await proApiClient.get('broken-links')).data;
+
+export const previewProReplaceUrl = async (find_url, match_mode = 'normalized') =>
+  (await proApiClient.post('preview-replace', { find_url, match_mode })).data;
+
+export const replaceProUrl = async (find_url, replace_url, match_mode = 'normalized') =>
+  (await proApiClient.post('replace-url', { find_url, replace_url, match_mode })).data;
+
+export const fixProBrokenLink = async (payload) =>
+  (await proApiClient.post('fix-broken', payload)).data;
+
+export const getProSuggestions = async () => (await proApiClient.get('suggestions')).data;
+
+export const applyProSuggestions = async (links, anchors) =>
+  (await proApiClient.post('suggestions/apply', { links, anchors })).data;
+
+export const ignoreProSuggestions = async (payload) =>
+  (await proApiClient.post('suggestions/ignore', payload)).data;
+
+export const clearProIgnoredSuggestions = async () =>
+  (await proApiClient.post('suggestions/clear-ignored')).data;
+
+export const saveProKeywords = async (post_id, keywords) =>
+  (await proApiClient.post('keywords', { post_id, keywords })).data;
+
+export const saveProRules = async (rules) =>
+  (await proApiClient.post('rules', rules)).data;
+
+export const draftProAiSentence = async (source_id, dest_id, anchor) =>
+  (await proApiClient.post('ai-sentence', { source_id, dest_id, anchor })).data;
+
+export const undoProLinks = async () => (await proApiClient.post('undo-links')).data;
+export const dismissProUndo = async () => (await proApiClient.post('dismiss-undo')).data;
+
+export const getProExports = async () => (await proApiClient.get('exports')).data;
+export const saveProBrand = async (brand) => (await proApiClient.post('brand', brand)).data;
+
+export const getProAiSettings = async () => (await proApiClient.get('ai-settings')).data;
+export const saveProAiSettings = async (settings) => (await proApiClient.post('ai-settings', settings)).data;
+export const testProAiConnection = async () => (await proApiClient.post('ai-test')).data;
+export const refreshProAiModels = async (provider) =>
+  (await proApiClient.post('ai-models', { provider })).data;
+
 export default apiClient;
 
