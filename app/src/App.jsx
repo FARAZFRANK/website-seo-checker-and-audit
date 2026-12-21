@@ -106,14 +106,29 @@ function Layout() {
     const slug = ROUTE_SUBMENU[location.pathname];
     if (!slug) return;
 
+    const currentTab =
+      new URLSearchParams(location.search).get('tab') ||
+      new URLSearchParams(window.location.search).get('tab') ||
+      'orphans';
+    const proSubTabs = new Set(['suggestions', 'repair', 'exports', 'ai']);
+
     const menu = document.getElementById('toplevel_page_frank-seo-audit');
     if (menu) {
       menu.querySelectorAll('.wp-submenu li').forEach((item) => {
         const link = item.querySelector('a');
-        const target = link
-          ? new URL(link.getAttribute('href'), window.location.origin).searchParams.get('page')
-          : '';
-        const isCurrent = target === slug;
+        let isCurrent = false;
+        if (link) {
+          const linkUrl = new URL(link.getAttribute('href'), window.location.origin);
+          const target = linkUrl.searchParams.get('page');
+          const linkTab = linkUrl.searchParams.get('tab') || '';
+          if (target === slug) {
+            if (slug === 'frank-seo-pro-reports') {
+              isCurrent = proSubTabs.has(currentTab) ? linkTab === currentTab : linkTab === '';
+            } else {
+              isCurrent = true;
+            }
+          }
+        }
         item.classList.toggle('current', isCurrent);
         if (link) {
           if (isCurrent) link.setAttribute('aria-current', 'page');
