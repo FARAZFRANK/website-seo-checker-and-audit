@@ -105,6 +105,7 @@ function Settings() {
     emailRecipients: "",
     enableScanEmail: false,
     enableScheduledEmail: false,
+    emailFrequency: "Weekly",
     geminiApiKey: "",
     hasGeminiApiKey: false,
     hasAiProvider: false,
@@ -178,6 +179,7 @@ function Settings() {
             emailRecipients: apiSettings.emailRecipients !== undefined ? apiSettings.emailRecipients : prev.emailRecipients,
             enableScanEmail: apiSettings.enableScanEmail !== undefined ? !!apiSettings.enableScanEmail : prev.enableScanEmail,
             enableScheduledEmail: apiSettings.enableScheduledEmail !== undefined ? !!apiSettings.enableScheduledEmail : prev.enableScheduledEmail,
+            emailFrequency: apiSettings.emailFrequency !== undefined ? apiSettings.emailFrequency : prev.emailFrequency,
             hasGeminiApiKey: !!apiSettings.hasGeminiApiKey,
             hasAiProvider: !!apiSettings.hasAiProvider,
             activeAiSummary: apiSettings.activeAiSummary || null,
@@ -1320,11 +1322,32 @@ function Settings() {
                           Enable Scheduled Email Reports
                         </Typography>
                         <Typography sx={{ color: 'var(--text)', opacity: 0.8, fontSize: '0.82rem', fontFamily: 'var(--sans)' }}>
-                          Send automated background reports based on the Audit Trigger Schedule.
+                          Send automated background reports on your selected email frequency.
                         </Typography>
                       </Box>
                     }
                   />
+                </Grid>
+
+                <Grid item xs={12}>
+                  <FormControl fullWidth size="small" disabled={!settings.enableScheduledEmail}>
+                    <InputLabel sx={{ fontFamily: 'var(--sans)', fontSize: '0.9rem' }}>Email Report Frequency</InputLabel>
+                    <Select
+                      label="Email Report Frequency"
+                      value={settings.emailFrequency || 'Weekly'}
+                      onChange={(e) => updateSetting({ emailFrequency: e.target.value })}
+                      sx={{
+                        borderRadius: 'var(--radius-inner)',
+                        fontFamily: 'var(--sans)',
+                        fontSize: '0.9rem',
+                        '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' },
+                      }}
+                    >
+                      <MenuItem value="Daily" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Daily (Every 24 Hours)</MenuItem>
+                      <MenuItem value="Weekly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Weekly (Every 7 Days)</MenuItem>
+                      <MenuItem value="Monthly" sx={{ fontFamily: 'var(--sans)', fontSize: '0.88rem' }}>Monthly (Every 30 Days)</MenuItem>
+                    </Select>
+                  </FormControl>
                 </Grid>
 
                 <Grid item xs={12}>

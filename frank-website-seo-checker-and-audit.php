@@ -49,6 +49,7 @@ function frank_seo_audit_deactivate()
 	// A scheduled event left behind fires against unloaded classes after
 	// deactivation (fatal on every run) and keeps emailing the owner.
 	wp_clear_scheduled_hook( 'frank_seo_scheduled_scan' );
+	wp_clear_scheduled_hook( 'frank_seo_scheduled_email' );
 	delete_option( 'frank_seo_background_scan_queue' );
 }
 
@@ -214,6 +215,14 @@ function frank_seo_run_scheduled_scan()
 		}
 	}
 
+	if ( ! wp_next_scheduled( 'frank_seo_scheduled_email' ) ) {
+		frank_seo_send_email_report('scheduled');
+	}
+}
+
+add_action('frank_seo_scheduled_email', 'frank_seo_run_scheduled_email');
+function frank_seo_run_scheduled_email()
+{
 	frank_seo_send_email_report('scheduled');
 }
 

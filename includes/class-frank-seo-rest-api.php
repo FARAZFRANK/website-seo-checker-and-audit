@@ -802,6 +802,7 @@ class Frank_SEO_REST_API {
 			'emailRecipients'  => get_option( 'admin_email' ),
 			'enableScanEmail'  => false,
 			'enableScheduledEmail' => false,
+			'emailFrequency'   => 'Weekly',
 			'geminiApiKey'     => '',
 			'aiTone'           => 'Professional',
 			'localBusinessName' => '',
@@ -936,6 +937,11 @@ class Frank_SEO_REST_API {
 		$sanitized_settings['emailRecipients']  = isset( $params['emailRecipients'] ) ? sanitize_text_field( $params['emailRecipients'] ) : get_option( 'admin_email' );
 		$sanitized_settings['enableScanEmail']  = isset( $params['enableScanEmail'] ) ? (bool) $params['enableScanEmail'] : false;
 		$sanitized_settings['enableScheduledEmail'] = isset( $params['enableScheduledEmail'] ) ? (bool) $params['enableScheduledEmail'] : false;
+		$email_frequency = isset( $params['emailFrequency'] ) ? sanitize_text_field( $params['emailFrequency'] ) : 'Weekly';
+		if ( ! in_array( $email_frequency, array( 'Daily', 'Weekly', 'Monthly' ), true ) ) {
+			$email_frequency = 'Weekly';
+		}
+		$sanitized_settings['emailFrequency'] = $email_frequency;
 		// Resolved further down: an empty field means "keep the saved key",
 		// because the browser never receives the stored key to send back.
 		$sanitized_settings['geminiApiKey'] = '';
@@ -1808,15 +1814,21 @@ class Frank_SEO_REST_API {
 	}
 
 	private function update_cron_schedule( $settings ) {
-		// Clear existing scheduled hook
+		// Clear existing scheduled hooks
 		wp_clear_scheduled_hook( 'frank_seo_scheduled_scan' );
+		wp_clear_scheduled_hook( 'frank_seo_scheduled_email' );
 
-		// If scheduled emails are enabled and schedule is not Disabled
-		if ( ! empty( $settings['enableScheduledEmail'] ) && isset( $settings['schedule'] ) && $settings['schedule'] !== 'Disabled' ) {
+		if ( isset( $settings['schedule'] ) && $settings['schedule'] !== 'Disabled' ) {
 			$frequency = strtolower( $settings['schedule'] ); // 'daily', 'weekly', 'monthly'
-			// Give the site breathing room: saving settings used to fire a full
-			// scan + email 10 seconds later.
 			wp_schedule_event( time() + 300, $frequency, 'frank_seo_scheduled_scan' );
+		}
+
+		if ( ! empty( $settings['enableScheduledEmail'] ) ) {
+			$email_freq = isset( $settings['emailFrequency'] ) ? strtolower( $settings['emailFrequency'] ) : 'weekly';
+			if ( ! in_array( $email_freq, array( 'daily', 'weekly', 'monthly' ), true ) ) {
+				$email_freq = 'weekly';
+			}
+			wp_schedule_event( time() + 360, $email_freq, 'frank_seo_scheduled_email' );
 		}
 	}
 
