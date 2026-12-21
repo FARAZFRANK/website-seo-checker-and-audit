@@ -69,11 +69,15 @@ function Dashboard() {
 
   const handleCancelScan = async () => {
     scanCancelledRef.current = true;
+    if (pollRef.current) clearInterval(pollRef.current);
     setScanStatusText("Cancelling scan...");
     try {
       await getScanProgress(true); // cancel flag
+      await fetchData();
     } catch (e) {
       console.error(e);
+    } finally {
+      setScanning(false);
     }
   };
 

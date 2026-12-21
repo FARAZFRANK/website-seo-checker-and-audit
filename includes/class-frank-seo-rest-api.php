@@ -582,51 +582,72 @@ class Frank_SEO_REST_API {
 		}
 
 		$queue_data = array(
-			'total'     => count( $queue ),
-			'completed' => 0,
-			'queue'     => $queue,
-			'seen'      => $pages,
-			'token'     => wp_generate_password( 24, false ),
-			'status'    => 'running',
+			'total'      => count( $queue ),
+			'completed'  => 0,
+			'queue'      => $queue,
+			'seen'       => $pages,
+			'token'      => wp_generate_password( 24, false ),
+			'status'     => 'running',
+			'updated_at' => time(),
 		);
 		update_option( 'frank_seo_background_scan_queue', $queue_data );
+		delete_transient( 'frank_seo_scan_chunk_lock' );
 
-		// Fire first async chunk
-		$url = rest_url( 'frank-seo/v1/scan/process-chunk' );
-		wp_remote_post( $url, array(
-			'timeout'   => 0.01,
-			'blocking'  => false,
-			'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
-			'body'      => array(
-				'token' => $queue_data['token'],
-			),
-		) );
+		// Fire first async chunk (1s timeout allows TLS handshake on HTTPS sites).
+		$this->dispatch_async_chunk( $queue_data['token'] );
 
 		return rest_ensure_response( array( 'success' => true, 'total' => $queue_data['total'] ) );
 	}
 
-	public function process_scan_chunk( $request ) {
-		$token = $request->get_param( 'token' );
-		$queue_data = get_option( 'frank_seo_background_scan_queue' );
+	/**
+	 * Fire a non-blocking loopback request to process the next scan chunk.
+	 *
+	 * @param string $token Scan session token.
+	 */
+	private function dispatch_async_chunk( $token ) {
+		$url = rest_url( 'frank-seo/v1/scan/process-chunk' );
+		wp_remote_post( $url, array(
+			'timeout'   => 1.5,
+			'blocking'  => false,
+			'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
+			'body'      => array(
+				'token' => $token,
+			),
+		) );
+	}
 
-		if ( ! $queue_data || ! isset( $queue_data['token'] ) || $queue_data['token'] !== $token ) {
-			return new WP_Error( 'unauthorized', 'Invalid token', array( 'status' => 403 ) );
+	/**
+	 * Process a small batch of queued page IDs and return updated queue state.
+	 *
+	 * @param array $queue_data Current queue option array.
+	 * @param int   $batch_size Number of pages to audit in this step.
+	 * @return array Updated queue option array (or status=>'cancelled').
+	 */
+	private function run_scan_batch( $queue_data, $batch_size = 2 ) {
+		if ( get_transient( 'frank_seo_scan_chunk_lock' ) ) {
+			return $queue_data;
+		}
+		set_transient( 'frank_seo_scan_chunk_lock', 1, 45 );
+
+		if ( function_exists( 'ignore_user_abort' ) ) {
+			@ignore_user_abort( true );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 );
 		}
 
 		if ( empty( $queue_data['queue'] ) ) {
-			// Finished
-			$queue_data['status'] = 'completed';
+			$queue_data['status']     = 'completed';
+			$queue_data['updated_at'] = time();
 			update_option( 'frank_seo_background_scan_queue', $queue_data );
-			
-			// Optional: Trigger complete email
+			delete_transient( 'frank_seo_scan_chunk_lock' );
+
 			if ( function_exists( 'frank_seo_send_email_report' ) ) {
 				frank_seo_send_email_report( 'manual' );
 			}
-			return rest_ensure_response( array( 'success' => true, 'status' => 'completed' ) );
+			return $queue_data;
 		}
 
-		// Process a batch (e.g., 2 pages at a time)
-		$batch_size = 2;
 		$batch = array_splice( $queue_data['queue'], 0, $batch_size );
 
 		$scan_settings = get_option( 'frank_seo_settings', array() );
@@ -659,40 +680,51 @@ class Frank_SEO_REST_API {
 			}
 		}
 
-		$queue_data['seen'] = $seen;
+		$queue_data['seen']       = $seen;
+		$queue_data['updated_at'] = time();
 
-		// The scan may have been cancelled while this chunk was running. Re-read
-		// the queue before writing, otherwise a late chunk resurrects a cancelled
-		// scan by recreating the option that cancel_scan just deleted.
+		// Re-read before writing so a concurrent cancel is never overwritten.
 		$latest_queue = get_option( 'frank_seo_background_scan_queue' );
 		if ( empty( $latest_queue ) || ( isset( $latest_queue['token'] ) && $latest_queue['token'] !== $queue_data['token'] ) ) {
-			return rest_ensure_response( array( 'success' => true, 'status' => 'cancelled' ) );
+			delete_transient( 'frank_seo_scan_chunk_lock' );
+			return array( 'status' => 'cancelled' );
 		}
 
-		update_option( 'frank_seo_background_scan_queue', $queue_data );
-
-		// Check if we need to continue
-		if ( ! empty( $queue_data['queue'] ) ) {
-			$url = rest_url( 'frank-seo/v1/scan/process-chunk' );
-			wp_remote_post( $url, array(
-				'timeout'   => 0.01,
-				'blocking'  => false,
-				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
-				'body'      => array(
-					'token' => $queue_data['token'],
-				),
-			) );
-		} else {
+		if ( empty( $queue_data['queue'] ) ) {
 			$queue_data['status'] = 'completed';
 			update_option( 'frank_seo_background_scan_queue', $queue_data );
-			
-			// Trigger complete email
+			delete_transient( 'frank_seo_scan_chunk_lock' );
+
 			if ( function_exists( 'frank_seo_send_email_report' ) ) {
 				frank_seo_send_email_report( 'manual' );
 			}
+		} else {
+			update_option( 'frank_seo_background_scan_queue', $queue_data );
+			delete_transient( 'frank_seo_scan_chunk_lock' );
 		}
 
-		return rest_ensure_response( array( 'success' => true, 'processed' => count( $batch ) ) );
+		return $queue_data;
+	}
+
+	public function process_scan_chunk( $request ) {
+		$token = $request->get_param( 'token' );
+		$queue_data = get_option( 'frank_seo_background_scan_queue' );
+
+		if ( ! $queue_data || ! isset( $queue_data['token'] ) || $queue_data['token'] !== $token ) {
+			return new WP_Error( 'unauthorized', 'Invalid token', array( 'status' => 403 ) );
+		}
+
+		$updated = $this->run_scan_batch( $queue_data, 2 );
+
+		if ( isset( $updated['status'] ) && 'cancelled' === $updated['status'] ) {
+			return rest_ensure_response( array( 'success' => true, 'status' => 'cancelled' ) );
+		}
+
+		if ( isset( $updated['status'] ) && 'running' === $updated['status'] && ! empty( $updated['queue'] ) ) {
+			$this->dispatch_async_chunk( $updated['token'] );
+		}
+
+		return rest_ensure_response( array( 'success' => true, 'status' => $updated['status'] ) );
 	}
 
 	public function get_scan_progress( $request ) {
@@ -706,13 +738,25 @@ class Frank_SEO_REST_API {
 		$action = $request->get_param( 'action' );
 		if ( $action === 'cancel' ) {
 			delete_option( 'frank_seo_background_scan_queue' );
+			delete_transient( 'frank_seo_scan_chunk_lock' );
 			return rest_ensure_response( array( 'status' => 'cancelled' ) );
+		}
+
+		// Self-healing fallback: if loopback async requests are blocked or stalled
+		// (>12s since last update), advance 1 page per poll so the scan finishes
+		// reliably even on hosts with disabled loopbacks or strict timeouts.
+		$updated_at = isset( $queue_data['updated_at'] ) ? (int) $queue_data['updated_at'] : 0;
+		if ( 'running' === ( $queue_data['status'] ?? '' ) && ! empty( $queue_data['queue'] ) && ( time() - $updated_at ) >= 12 ) {
+			$queue_data = $this->run_scan_batch( $queue_data, 1 );
+			if ( 'running' === ( $queue_data['status'] ?? '' ) && ! empty( $queue_data['queue'] ) ) {
+				$this->dispatch_async_chunk( $queue_data['token'] );
+			}
 		}
 
 		return rest_ensure_response( array(
 			'status'    => $queue_data['status'],
-			'total'     => $queue_data['total'],
-			'completed' => $queue_data['completed'],
+			'total'     => isset( $queue_data['total'] ) ? (int) $queue_data['total'] : 0,
+			'completed' => isset( $queue_data['completed'] ) ? (int) $queue_data['completed'] : 0,
 		) );
 	}
 
