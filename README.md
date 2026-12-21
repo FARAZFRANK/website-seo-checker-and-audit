@@ -125,7 +125,10 @@ Score = 100 - (Errors × 15) - (Warnings × 5) - (Notices × 2)
 
 ## 📝 Changelog
 
-### 1.2.2 (2026-12-17)
+### 1.2.2 (2026-12-21)
+- **Background Scan Self-Healing Fix**: Fixed live-site scan stalls by increasing HTTPS loopback dispatch timeout (`0.01s` → `1.5s`), adding `frank_seo_scan_chunk_lock` mutex protection, `updated_at` tracking, automatic poll recovery in `get_scan_progress()`, and clean `Cancel Scan` handling.
+- **Email Report Frequency**: Added `Daily`, `Weekly`, and `Monthly` frequency selection under **Email & Report Preferences** backed by the `frank_seo_scheduled_email` WP-Cron hook.
+- **Pro SPA Integration & Docs**: Unified Pro Reports into the React + MUI shell with logical sidebar & horizontal tab order, synchronized WP admin submenu highlighting, self-explanatory KPI hints, and a **Pro Features** documentation tab with upgraded readability typography in **How To Use**.
 - **Dropdown & Portal Fixes**: Restricted `.MuiBackdrop-root` overlay to modals only, cleaned up menu item focus rings, and scoped MUI `Popover`/`Menu`/`Modal`/`Popper` portals inside `#frank-seo-audit-root` for solid light/dark surface rendering.
 - **Collapsible Sidebar & Branding**: Fixed collapsed sidebar width (`64px`), added MUI section icons, restored the `📊` collapsed brand icon, moved the `v1.2.2` pill badge into the bold `Frank SEO` header, and removed the top sticky gap (`overflow-x: clip`).
 - **Progress Bar & Buttons**: Restored Global Audit scan progress bar fill visibility, converted Sitemap `Copy URL` / `Test in Browser` links into buttons, made Settings `Apply Configurations` sticky across the full page height, styled `Reset Plugin Data` with solid danger red, and opened `Edit This Page` in a new tab.

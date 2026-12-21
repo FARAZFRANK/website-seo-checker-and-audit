@@ -186,6 +186,10 @@ PHP 7.4 or higher.
 == Changelog ==
 
 = 1.2.2 =
+* [2026-12-21]
+* Fix: Resolved background scan stalls on live HTTPS servers by increasing loopback chunk dispatch timeout from `0.01s` to `1.5s`, adding `frank_seo_scan_chunk_lock` mutex protection, `updated_at` tracking, and self-healing poll recovery in `get_scan_progress()` plus clean `Cancel Scan` handling.
+* Feature: Added **Email Report Frequency** (`Daily`, `Weekly`, `Monthly`) selector in Settings -> Email & Report Preferences backed by a dedicated `frank_seo_scheduled_email` WP-Cron hook.
+* Feature: Integrated Pro Reports (`frank-seo-pro-reports`) into the unified React + MUI SPA shell with logical sidebar workflow order, `PRO` badges, synchronized horizontal tabs & WP admin submenu highlighting, self-explanatory KPI hints across all Pro tabs, and a dedicated **Pro Features** documentation tab with improved readability typography in **How To Use**.
 * [2026-12-17]
 * Fix: Removed unwanted dark backdrop overlay on dropdown menus (`MuiBackdrop-root:not(.MuiBackdrop-invisible)`), removed double focus rings on menu items, and scoped MUI Popover/Menu/Modal/Popper portals inside `#frank-seo-audit-root` so selects render cleanly in both light and dark modes.
 * Fix: Fixed collapsible sidebar rail (`64px` collapsed width, MUI section icons, restored `📊` brand icon, bold `Frank SEO` branding with `v1.2.2` header pill badge, and eliminated top sticky gap via `overflow-x: clip`).
