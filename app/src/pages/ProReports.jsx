@@ -43,8 +43,8 @@ const PRO_TABS = [
   { slug: 'density', label: 'Link Density' },
   { slug: 'depth', label: 'Click Depth' },
   { slug: 'duplicates', label: 'Content & Duplicates' },
-  { slug: 'repair', label: 'Link Repair' },
   { slug: 'suggestions', label: 'Link Suggestions' },
+  { slug: 'repair', label: 'Link Repair' },
   { slug: 'exports', label: 'Exports & Report' },
   { slug: 'ai', label: 'AI Engine' },
 ];
