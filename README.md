@@ -126,6 +126,7 @@ Score = 100 - (Errors × 15) - (Warnings × 5) - (Notices × 2)
 ## 📝 Changelog
 
 ### 1.2.2 (2026-12-21)
+- **Skeleton Shimmer Loaders**: Added wave skeleton shimmer loading states (`PageSkeleton`) across Dashboard, Pro Reports, Audit History, Redirects, 404 Monitor, XML Sitemap, Settings, and Page Detail screens.
 - **Background Scan Self-Healing Fix**: Fixed live-site scan stalls by increasing HTTPS loopback dispatch timeout (`0.01s` → `1.5s`), adding `frank_seo_scan_chunk_lock` mutex protection, `updated_at` tracking, automatic poll recovery in `get_scan_progress()`, and clean `Cancel Scan` handling.
 - **Email Report Frequency**: Added `Daily`, `Weekly`, and `Monthly` frequency selection under **Email & Report Preferences** backed by the `frank_seo_scheduled_email` WP-Cron hook.
 - **Pro SPA Integration & Docs**: Unified Pro Reports into the React + MUI shell with logical sidebar & horizontal tab order, synchronized WP admin submenu highlighting, self-explanatory KPI hints, and a **Pro Features** documentation tab with upgraded readability typography in **How To Use**.

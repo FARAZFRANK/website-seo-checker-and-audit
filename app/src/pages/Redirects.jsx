@@ -31,6 +31,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { getRedirects, saveRedirect, deleteRedirect } from '../api';
+import PageSkeleton from '../components/PageSkeleton';
 
 function Redirects() {
   const [redirects, setRedirects] = useState([]);
@@ -189,9 +190,7 @@ function Redirects() {
       )}
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
-          <CircularProgress sx={{ color: 'var(--primary)' }} />
-        </Box>
+        <PageSkeleton variant="table" rows={6} />
       ) : redirects.length === 0 ? (
         <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500, mb: 1 }}>

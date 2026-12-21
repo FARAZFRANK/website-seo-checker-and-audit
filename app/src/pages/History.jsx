@@ -25,6 +25,7 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { getHistory } from '../api';
+import PageSkeleton from '../components/PageSkeleton';
 
 function History() {
   const [history, setHistory] = useState([]);
@@ -126,9 +127,7 @@ function History() {
       </Box>
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
-          <CircularProgress sx={{ color: 'var(--primary)' }} />
-        </Box>
+        <PageSkeleton variant="table" rows={6} />
       ) : history.length === 0 ? (
         <Box className="glass-panel" sx={{ p: 3, borderRadius: 'var(--radius)', textAlign: 'center' }}>
           <Typography variant="body1" sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontWeight: 500, mb: 1 }}>

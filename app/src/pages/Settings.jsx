@@ -52,6 +52,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { Link } from 'react-router-dom';
 import { getSettings, updateSettings, resetPlugin } from '../api';
+import PageSkeleton from '../components/PageSkeleton';
 
 // Mirrors Frank_SEO_Bot_Blocker::known_bots(). Only these agents can be
 // written to robots.txt, so the list is duplicated rather than free text.
@@ -325,11 +326,7 @@ function Settings() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
-        <CircularProgress size={50} sx={{ color: 'var(--primary)' }} />
-      </Box>
-    );
+    return <PageSkeleton variant="cards" cards={4} />;
   }
 
   return (

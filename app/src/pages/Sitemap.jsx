@@ -32,6 +32,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { getSettings, updateSettings, getSitemapMetadata, clearSitemapCache } from '../api';
+import PageSkeleton from '../components/PageSkeleton';
 
 function Sitemap() {
   const [loading, setLoading] = useState(true);
@@ -215,14 +216,7 @@ function Sitemap() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 2 }}>
-        <CircularProgress size={40} sx={{ color: 'var(--primary)' }} />
-        <Typography sx={{ color: 'var(--text)', fontFamily: 'var(--sans)', fontSize: '0.95rem' }}>
-          Loading XML Sitemap Engine...
-        </Typography>
-      </Box>
-    );
+    return <PageSkeleton variant="cards" cards={4} />;
   }
 
   const sitemapUrl = sitemapMeta.sitemap_url || `${window.location.origin}/sitemap_index.xml`;

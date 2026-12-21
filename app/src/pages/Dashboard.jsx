@@ -47,6 +47,7 @@ import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 
 import { getSummary, getPages, triggerScan, deletePage, bulkDeletePages, getPagesToScan, getSettings, triggerScanComplete, runCompetitorAudit, startBackgroundScan, getScanProgress, generateCompetitorStrategy, generateSeoMetaBulk } from '../api';
 import { useNavigate } from 'react-router-dom';
+import PageSkeleton from '../components/PageSkeleton';
 
 // A generated strategy is worth keeping: re-running the audit used to throw it
 // away, so the owner paid for the same steps twice. Stored per competitor URL.
@@ -717,9 +718,7 @@ function Dashboard() {
       )}
 
       {loading ? (
-        <Box className="glass-panel" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, borderRadius: 'var(--radius)' }}>
-          <CircularProgress sx={{ color: 'var(--primary)' }} />
-        </Box>
+        <PageSkeleton variant="dashboard" cards={3} rows={6} />
       ) : (
         <>
           {/* Visual Glass Metrics Grid */}

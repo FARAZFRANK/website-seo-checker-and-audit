@@ -28,6 +28,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import { useParams, useNavigate } from 'react-router-dom';
+import PageSkeleton from '../components/PageSkeleton';
 import { getPageDetails, updateIssueStatus, triggerScan } from '../api';
 
 function PageDetail() {
@@ -148,11 +149,7 @@ function PageDetail() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 4, minHeight: '50vh' }}>
-        <CircularProgress sx={{ color: 'var(--primary)' }} />
-      </Box>
-    );
+    return <PageSkeleton variant="dashboard" cards={3} rows={5} />;
   }
 
   if (!data.page) {

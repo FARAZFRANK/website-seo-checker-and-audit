@@ -187,6 +187,7 @@ PHP 7.4 or higher.
 
 = 1.2.2 =
 * [2026-12-21]
+* UI/UX: Added wave skeleton shimmer loading states (`PageSkeleton`) across Dashboard, Pro Reports, Audit History, Redirects, 404 Monitor, XML Sitemap, Settings, and Page Detail screens.
 * Fix: Resolved background scan stalls on live HTTPS servers by increasing loopback chunk dispatch timeout from `0.01s` to `1.5s`, adding `frank_seo_scan_chunk_lock` mutex protection, `updated_at` tracking, and self-healing poll recovery in `get_scan_progress()` plus clean `Cancel Scan` handling.
 * Feature: Added **Email Report Frequency** (`Daily`, `Weekly`, `Monthly`) selector in Settings -> Email & Report Preferences backed by a dedicated `frank_seo_scheduled_email` WP-Cron hook.
 * Feature: Integrated Pro Reports (`frank-seo-pro-reports`) into the unified React + MUI SPA shell with logical sidebar workflow order, `PRO` badges, synchronized horizontal tabs & WP admin submenu highlighting, self-explanatory KPI hints across all Pro tabs, and a dedicated **Pro Features** documentation tab with improved readability typography in **How To Use**.

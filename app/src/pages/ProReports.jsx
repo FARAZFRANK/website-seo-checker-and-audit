@@ -35,6 +35,7 @@ import ProRepairTab from '../components/pro/ProRepairTab';
 import ProSuggestionsTab from '../components/pro/ProSuggestionsTab';
 import ProExportsTab from '../components/pro/ProExportsTab';
 import ProAiTab from '../components/pro/ProAiTab';
+import PageSkeleton from '../components/PageSkeleton';
 
 const PRO_TABS = [
   { slug: 'orphans', label: 'Orphan Pages' },
@@ -273,9 +274,11 @@ export default function ProReports() {
       )}
 
       {loading && !currentData ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress size={32} />
-        </Box>
+        <PageSkeleton
+          variant={activeTab === 'ai' || activeTab === 'exports' ? 'cards' : 'dashboard'}
+          cards={4}
+          rows={6}
+        />
       ) : isEmptyAudit ? (
         <Paper
           variant="outlined"
