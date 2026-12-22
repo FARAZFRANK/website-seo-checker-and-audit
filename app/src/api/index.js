@@ -219,5 +219,16 @@ export const testProAiConnection = async () => (await proApiClient.post('ai-test
 export const refreshProAiModels = async (provider) =>
   (await proApiClient.post('ai-models', { provider })).data;
 
+// Pro Growth Tools (v3.1.0)
+export const getProGrowthTools = async () => (await proApiClient.get('growth-tools')).data;
+export const saveProLlmsSettings = async (payload) => (await proApiClient.post('llms-settings', payload)).data;
+export const saveProRobotsSettings = async (payload) => (await proApiClient.post('robots-settings', payload)).data;
+export const saveProIndexNowSettings = async (payload) => (await proApiClient.post('indexnow-settings', payload)).data;
+export const pingProIndexNow = async (payload) => (await proApiClient.post('indexnow-ping', payload)).data;
+export const runProMigration = async (source, overwrite = false) =>
+  (await proApiClient.post('migrate', { source, overwrite })).data;
+export const runProAiMagicFix = async (post_id, field = 'both') =>
+  (await proApiClient.post('ai-magic-fix', { post_id, field })).data;
+
 export default apiClient;
 

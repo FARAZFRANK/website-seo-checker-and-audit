@@ -1,7 +1,9 @@
-import React from 'react';
-import { Alert, Box, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
+import React, { useState } from 'react';
+import { Alert, Box, Button, LinearProgress, Stack, Tooltip, Typography } from '@mui/material';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ProDataTable from './ProDataTable';
 import { formatProDate, ProBadge, ProCsvButton, ProKpiGrid, ProPageCell } from './ProShared';
+import { runProAiMagicFix } from '../../api';
 
 export function OrphansTab({ data, exportUrl }) {
   const total = data?.total || 0;
@@ -653,8 +655,28 @@ export function DepthTab({ data, exportUrl }) {
   );
 }
 
-export function DuplicatesTab({ data, exportUrl }) {
-  const makeGroupCols = (valueLabel) => [
+export function DuplicatesTab({ data, exportUrl, onNotify }) {
+  const [fixingKey, setFixingKey] = useState('');
+
+  const handleMagicFix = async (pageId, field, key) => {
+    setFixingKey(key);
+    try {
+      const res = await runProAiMagicFix(pageId, field);
+      const updated = [];
+      if (res?.saved?.title) updated.push(`Title: "${res.saved.title}"`);
+      if (res?.saved?.description) updated.push(`Description updated`);
+      if (onNotify) {
+        onNotify('success', `AI Magic Fix saved for post #${pageId}. ${updated.join(' | ')} Rescan to refresh duplicate report.`);
+      }
+    } catch (err) {
+      if (onNotify) {
+        onNotify('error', err?.response?.data?.message || 'AI Magic Fix failed. Check your AI Engine settings.');
+      }
+    }
+    setFixingKey('');
+  };
+
+  const makeGroupCols = (valueLabel, fixField = 'both') => [
     {
       key: 'value',
       label: valueLabel,
@@ -667,10 +689,25 @@ export function DuplicatesTab({ data, exportUrl }) {
       label: 'Competing pages',
       sortable: false,
       render: (r) => (
-        <Stack spacing={0.5}>
-          {(r.pages || []).map((p) => (
-            <ProPageCell key={p.page_id} pageId={p.page_id} title={p.title} url={p.url} />
-          ))}
+        <Stack spacing={0.75}>
+          {(r.pages || []).map((p) => {
+            const btnKey = `${fixField}-${p.page_id}`;
+            return (
+              <Stack key={p.page_id} direction="row" spacing={1} alignItems="center" justifyContent="space-between" flexWrap="wrap">
+                <ProPageCell pageId={p.page_id} title={p.title} url={p.url} />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<AutoAwesomeIcon sx={{ fontSize: '0.85rem !important' }} />}
+                  disabled={fixingKey === btnKey}
+                  onClick={() => handleMagicFix(p.page_id, fixField, btnKey)}
+                  sx={{ minHeight: 28, fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+                >
+                  {fixingKey === btnKey ? 'Fixing…' : 'AI Fix'}
+                </Button>
+              </Stack>
+            );
+          })}
         </Stack>
       ),
     },
@@ -745,7 +782,7 @@ export function DuplicatesTab({ data, exportUrl }) {
           </Typography>
           <ProDataTable
             rows={data?.title_groups || []}
-            columns={makeGroupCols('Shared title')}
+            columns={makeGroupCols('Shared title', 'title')}
             getRowId={(r, i) => `dt-${i}`}
             searchPlaceholder="Search duplicate titles..."
             getSearchText={(r) => `${r.value} ${(r.pages || []).map((p) => p.title).join(' ')}`}
@@ -760,7 +797,7 @@ export function DuplicatesTab({ data, exportUrl }) {
           </Typography>
           <ProDataTable
             rows={data?.desc_groups || []}
-            columns={makeGroupCols('Shared meta description')}
+            columns={makeGroupCols('Shared meta description', 'description')}
             getRowId={(r, i) => `dd-${i}`}
             searchPlaceholder="Search duplicate descriptions..."
             getSearchText={(r) => `${r.value} ${(r.pages || []).map((p) => p.title).join(' ')}`}
@@ -775,7 +812,7 @@ export function DuplicatesTab({ data, exportUrl }) {
           </Typography>
           <ProDataTable
             rows={data?.keyword_groups || []}
-            columns={makeGroupCols('Target / focus keyword')}
+            columns={makeGroupCols('Target / focus keyword', 'both')}
             getRowId={(r, i) => `kw-${i}`}
             searchPlaceholder="Search competing keywords..."
             getSearchText={(r) => `${r.value} ${(r.pages || []).map((p) => p.title).join(' ')}`}

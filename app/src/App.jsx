@@ -12,6 +12,7 @@ import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -47,6 +48,7 @@ const MENU_TECH = [
 
 const MENU_PRO_TOOLS = [
   { text: 'Exports & Report', path: '/pro-reports?tab=exports', tab: 'exports', Icon: DescriptionOutlinedIcon },
+  { text: 'Pro Tools', path: '/pro-reports?tab=tools', tab: 'tools', Icon: HandymanOutlinedIcon },
   { text: 'AI Engine', path: '/pro-reports?tab=ai', tab: 'ai', Icon: AutoAwesomeOutlinedIcon },
 ];
 
@@ -110,7 +112,7 @@ function Layout() {
       new URLSearchParams(location.search).get('tab') ||
       new URLSearchParams(window.location.search).get('tab') ||
       'orphans';
-    const proSubTabs = new Set(['suggestions', 'repair', 'exports', 'ai']);
+    const proSubTabs = new Set(['suggestions', 'repair', 'exports', 'tools', 'ai']);
 
     const menu = document.getElementById('toplevel_page_frank-seo-audit');
     if (menu) {

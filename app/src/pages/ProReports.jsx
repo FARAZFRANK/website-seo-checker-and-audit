@@ -20,6 +20,7 @@ import {
   getProDuplicates,
   getProExports,
   getProGraph,
+  getProGrowthTools,
   getProOrphans,
   getProSuggestions,
 } from '../api';
@@ -35,6 +36,7 @@ import ProRepairTab from '../components/pro/ProRepairTab';
 import ProSuggestionsTab from '../components/pro/ProSuggestionsTab';
 import ProExportsTab from '../components/pro/ProExportsTab';
 import ProAiTab from '../components/pro/ProAiTab';
+import ProToolsTab from '../components/pro/ProToolsTab';
 import PageSkeleton from '../components/PageSkeleton';
 
 const PRO_TABS = [
@@ -47,6 +49,7 @@ const PRO_TABS = [
   { slug: 'suggestions', label: 'Link Suggestions' },
   { slug: 'repair', label: 'Link Repair' },
   { slug: 'exports', label: 'Exports & Report' },
+  { slug: 'tools', label: 'Pro Tools' },
   { slug: 'ai', label: 'AI Engine' },
 ];
 
@@ -113,6 +116,9 @@ export default function ProReports() {
         case 'exports':
           res = await getProExports();
           break;
+        case 'tools':
+          res = await getProGrowthTools();
+          break;
         case 'ai':
           res = await getProAiSettings();
           break;
@@ -163,6 +169,7 @@ export default function ProReports() {
   const currentData = tabData[activeTab];
   const isEmptyAudit =
     activeTab !== 'ai' &&
+    activeTab !== 'tools' &&
     !loading &&
     !errorMsg &&
     currentData &&
@@ -275,7 +282,7 @@ export default function ProReports() {
 
       {loading && !currentData ? (
         <PageSkeleton
-          variant={activeTab === 'ai' || activeTab === 'exports' ? 'cards' : 'dashboard'}
+          variant={activeTab === 'ai' || activeTab === 'exports' || activeTab === 'tools' ? 'cards' : 'dashboard'}
           cards={4}
           rows={6}
         />
@@ -298,7 +305,13 @@ export default function ProReports() {
           {activeTab === 'anchors' && <AnchorsTab data={currentData} exportUrl={exportUrls.anchors} />}
           {activeTab === 'density' && <DensityTab data={currentData} exportUrl={exportUrls.density} />}
           {activeTab === 'depth' && <DepthTab data={currentData} exportUrl={exportUrls.depth} />}
-          {activeTab === 'duplicates' && <DuplicatesTab data={currentData} exportUrl={exportUrls.duplicates} />}
+          {activeTab === 'duplicates' && (
+            <DuplicatesTab
+              data={currentData}
+              exportUrl={exportUrls.duplicates}
+              onNotify={notify}
+            />
+          )}
           {activeTab === 'repair' && (
             <ProRepairTab
               data={currentData}
@@ -318,6 +331,13 @@ export default function ProReports() {
             <ProExportsTab
               data={currentData}
               onRefresh={() => fetchTab('exports')}
+              onNotify={notify}
+            />
+          )}
+          {activeTab === 'tools' && (
+            <ProToolsTab
+              data={currentData}
+              onRefresh={() => fetchTab('tools')}
               onNotify={notify}
             />
           )}
