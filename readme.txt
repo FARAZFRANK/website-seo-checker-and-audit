@@ -98,6 +98,17 @@ Core auditing runs entirely inside your WordPress admin on your own server. AI f
 4. Open **View Details** on any page for the full issue and link breakdown.
 5. Fix issues with the built-in meta editors, or mark them as ignored to track remediation progress.
 
+= Optional Pro Add-on (Frank SEO Checker Pro) =
+
+If you install **Frank SEO Checker Pro**, it seamlessly integrates into this same React dashboard and unlocks:
+
+* **llms.txt Generator (AEO / GEO Readiness)** — Serves a dynamic `/llms.txt` directory (no FTP required) with customizable brand title, summary, post types, categories, and live preview. Helps AI search engines like ChatGPT, Claude, Perplexity, and Google AI Overviews discover and cite your best pages.
+* **Visual robots.txt Editor** — Edit your virtual `robots.txt` directly from **Pro Tools** with live effective output preview and a one-click **Insert Sitemap URL** helper while safely preserving XML Sitemap lines.
+* **Instant Indexing (IndexNow)** — Auto-generates an API key and serves `/{key}.txt` automatically. Pings Bing, Yandex, Naver, and IndexNow partners the moment you publish or update posts, plus manual URL submission, **Ping 10 Recent Posts**, and a live submission log table.
+* **One-Click SEO Importer / Migrator** — Detects existing metadata from **Yoast SEO**, **Rank Math SEO**, **All in One SEO (AIOSEO)**, and **SEOPress** and safely imports SEO titles, meta descriptions, focus keywords, canonical URLs, and `noindex` flags (with an optional overwrite toggle) without deleting old plugin data.
+* **AI One-Click Magic Fix** — Directly inside **SEO Reports → Content & Duplicates**, click **AI Fix** on any competing page to auto-generate and save a unique SEO title or meta description using your active AI provider (Gemini, OpenAI, Claude, or Custom endpoint).
+* Plus Orphan Pages, Link Coverage, Anchor Text Quality, Link Density, Click Depth & Topic Clusters, Link Suggestions with bulk apply/undo, Bulk URL Link Replacer & Broken-Link Inline Fixer, 8 CSV Exports, and White-Label Printable Executive Reports.
+
 = Privacy =
 
 Core SEO auditing, sitemaps, schema, and redirects run locally on your own server. No content leaves your site automatically.

@@ -17,6 +17,10 @@ import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
+import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
+import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 
 function ProTag() {
   return (
@@ -592,6 +596,136 @@ function HowToUse() {
             </ul>
             <Typography variant="body1">
               <strong>Benefit:</strong> Perfect for agencies and freelancers delivering client-ready PDF audits and spreadsheet deep-dives.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <SmartToyOutlinedIcon sx={{ color: '#0ea5e9' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                llms.txt Generator (AI Search / AEO &amp; GEO Readiness)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Dynamically serves a structured <code>/llms.txt</code> file listing your brand summary, top pages, posts, categories, and XML sitemap URL — with zero FTP setup required.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Go to <strong>Pro Tools &rarr; 1. llms.txt Generator</strong> in the sidebar.</li>
+              <li style={{ marginBottom: '8px' }}>Toggle <strong>Enable dynamic /llms.txt endpoint</strong> ON, customize your Brand Title, Summary, Post Types, Categories checkbox, and max items per post type.</li>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Save llms.txt Settings</strong>, inspect the Live Preview, and click <strong>Open /llms.txt</strong> to verify it is live.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Makes it much easier for ChatGPT, Claude, Perplexity, and Google AI Overviews to understand your site structure and cite your content accurately.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <SecurityOutlinedIcon sx={{ color: '#6366f1' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Visual robots.txt Editor
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Lets you manage your virtual WordPress <code>robots.txt</code> rules directly from the dashboard while automatically preserving your XML Sitemap reference.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Open <strong>Pro Tools &rarr; 2. Visual robots.txt Editor</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Toggle <strong>Enable custom robots.txt rules</strong> ON, edit your directives, and click <strong>Insert Sitemap URL</strong> if needed.</li>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Save robots.txt</strong> and verify the final file under <strong>Effective rendered output</strong> or <strong>Open /robots.txt</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Full crawler control without touching server files or risking broken FTP edits.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <BoltOutlinedIcon sx={{ color: '#f59e0b' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                Instant Indexing (IndexNow)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Automatically notifies IndexNow search engines (Bing, Yandex, Naver, etc.) the instant you publish or update content, with an auto-served <code>/{'{key}'}.txt</code> verification file and submission history log.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Open <strong>Pro Tools &rarr; 3. Instant Indexing (IndexNow)</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Toggle <strong>Enable IndexNow</strong> and <strong>Auto-ping on publish / update</strong> ON, then click <strong>Save IndexNow Settings</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Click <strong>Verify Key File</strong> to confirm your key is live, or submit URLs instantly using <strong>Submit URL</strong> / <strong>Ping 10 Recent Posts</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Speeds up indexing of new posts and urgent content updates from days/weeks down to minutes.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <SwapHorizIcon sx={{ color: '#10b981' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                One-Click SEO Importer / Migrator
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Automatically scans your database for SEO metadata from <strong>Yoast SEO</strong>, <strong>Rank Math SEO</strong>, <strong>All in One SEO (AIOSEO)</strong>, and <strong>SEOPress</strong> and copies SEO titles, meta descriptions, focus keywords, canonical URLs, and <code>noindex</code> flags into Frank SEO.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Open <strong>Pro Tools &rarr; 4. One-Click SEO Importer / Migrator</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Review the <strong>Posts Detected</strong> count for your previous SEO plugin.</li>
+              <li style={{ marginBottom: '8px' }}>Leave <em>Overwrite</em> unchecked to fill only empty fields safely (or check it to replace existing values), then click <strong>Import Now</strong>.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Switch to Frank SEO in one click without losing years of existing metadata — your old plugin data is never deleted.
+            </Typography>
+          </AccordionDetails>
+        </Accordion>
+
+        <Accordion sx={accordionStyle}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: 'var(--text)' }} />}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <AutoAwesomeIcon sx={{ color: '#8b5cf6' }} />
+              <Typography variant="h6" sx={{ fontWeight: 600, fontFamily: 'var(--sans)', color: 'var(--text-h)' }}>
+                AI One-Click Magic Fix (Duplicate Titles, Descriptions &amp; Keywords)
+              </Typography>
+              <ProTag />
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ color: 'var(--text)', fontFamily: 'var(--sans)' }}>
+            <Typography variant="body1" paragraph>
+              <strong>What it does:</strong> Uses your active BYOK AI provider (Gemini, OpenAI, Claude, or Custom endpoint) to rewrite and immediately save unique SEO titles and meta descriptions for competing pages right inside the audit table.
+            </Typography>
+            <Typography variant="body1" paragraph><strong>How to use it:</strong></Typography>
+            <ul>
+              <li style={{ marginBottom: '8px' }}>Configure any AI provider key under <strong>AI Engine</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Open <strong>SEO Reports &rarr; Content &amp; Duplicates</strong>.</li>
+              <li style={{ marginBottom: '8px' }}>Click <strong>AI Fix</strong> next to any competing page to auto-generate and save a unique title or meta description, then rescan to refresh your report.</li>
+            </ul>
+            <Typography variant="body1">
+              <strong>Benefit:</strong> Resolves duplicate metadata and keyword cannibalization in seconds instead of manually editing dozens of posts.
             </Typography>
           </AccordionDetails>
         </Accordion>
