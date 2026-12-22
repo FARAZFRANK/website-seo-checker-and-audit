@@ -145,15 +145,14 @@ class Frank_SEO_Meta_Renderer {
 		}
 
 		if ( ! empty( $settings['ga4Id'] ) ) {
-			$ga4_id = esc_attr( sanitize_text_field( $settings['ga4Id'] ) );
-			echo '<!-- Frank SEO Google Analytics 4 -->' . "\n";
-			echo '<script async src="https://www.googletagmanager.com/gtag/js?id=' . $ga4_id . '"></script>' . "\n";
-			echo '<script>' . "\n";
-			echo '  window.dataLayer = window.dataLayer || [];' . "\n";
-			echo '  function gtag(){dataLayer.push(arguments);}' . "\n";
-			echo '  gtag("js", new Date());' . "\n";
-			echo '  gtag("config", "' . $ga4_id . '");' . "\n";
-			echo '</script>' . "\n";
+			$ga4_id = sanitize_text_field( $settings['ga4Id'] );
+			$ga4_url = esc_url_raw( 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode( $ga4_id ) );
+			wp_enqueue_script( 'frank-seo-ga4', $ga4_url, array(), null, false );
+			if ( function_exists( 'wp_script_add_data' ) ) {
+				wp_script_add_data( 'frank-seo-ga4', 'strategy', 'async' );
+			}
+			$inline_ga4 = 'window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag("js", new Date()); gtag("config", ' . wp_json_encode( $ga4_id ) . ');';
+			wp_add_inline_script( 'frank-seo-ga4', $inline_ga4 );
 		}
 
 		if ( ! is_singular() ) {

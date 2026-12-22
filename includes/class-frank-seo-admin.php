@@ -363,6 +363,7 @@ class Frank_SEO_Admin {
 	public function filter_admin_body_class( $classes ) {
 		$allowed_pages = $this->get_spa_allowed_pages();
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( '' !== $current_page && in_array( $current_page, $allowed_pages, true ) ) {
 			$classes .= ' frank-seo-fullbleed';
@@ -378,6 +379,7 @@ class Frank_SEO_Admin {
 		// Only load assets on our plugin pages
 		$allowed_pages = $this->get_spa_allowed_pages();
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 
 		if ( empty( $current_page ) || ! in_array( $current_page, $allowed_pages, true ) ) {
@@ -428,7 +430,10 @@ class Frank_SEO_Admin {
 	 */
 	public function add_module_type_attribute( $tag, $handle, $src ) {
 		if ( 'frank-seo-audit-js' === $handle || 'frank-seo-editor-sidebar' === $handle ) {
-			return '<script type="module" src="' . esc_url( $src ) . '" id="' . esc_attr( $handle ) . '-js"></script>';
+			if ( false === strpos( $tag, 'type=' ) ) {
+				return str_replace( '<script ', '<script type="module" ', $tag );
+			}
+			return preg_replace( '/\btype=(["\'])[^"\']*\1/', 'type="module"', $tag );
 		}
 		return $tag;
 	}

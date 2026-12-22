@@ -50,11 +50,12 @@ class Frank_SEO_Redirect_Manager {
 		// Match with and without the trailing slash: /old-post/ and /old-post are
 		// the same URL to a visitor, but were different rows here.
 		$alt_path = ( '/' === $path ) ? $path : ( '/' === substr( $path, -1 ) ? rtrim( $path, '/' ) : $path . '/' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$rule = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_redirects WHERE url_from = %s OR url_from = %s", $path, $alt_path ) );
 
 		if ( $rule ) {
 			// Increment hits counter
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->query( $wpdb->prepare( "UPDATE $table_redirects SET hits = hits + 1 WHERE id = %d", (int) $rule->id ) );
 
 			// Trigger redirection redirecting to absolute URL or custom target
@@ -63,7 +64,18 @@ class Frank_SEO_Redirect_Manager {
 				$redirect_url = home_url( $redirect_url );
 			}
 
-			wp_redirect( $redirect_url, (int) $rule->status );
+			$target_host = wp_parse_url( $redirect_url, PHP_URL_HOST );
+			if ( $target_host ) {
+				add_filter(
+					'allowed_redirect_hosts',
+					function ( $hosts ) use ( $target_host ) {
+						$hosts[] = $target_host;
+						return array_unique( $hosts );
+					}
+				);
+			}
+
+			wp_safe_redirect( $redirect_url, (int) $rule->status );
 			exit;
 		}
 
@@ -149,6 +161,7 @@ class Frank_SEO_Redirect_Manager {
 			$table_redirects = $wpdb->prefix . 'frank_seo_redirects';
 
 			// Check if redirect already exists to prevent duplicates
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table_redirects WHERE url_from = %s", $old_path ) );
 
 			if ( ! $exists ) {
@@ -170,6 +183,7 @@ class Frank_SEO_Redirect_Manager {
 					array( 'url_from' => $old_path )
 				);
 			}
+			// phpcs:enable
 		}
 	}
 }

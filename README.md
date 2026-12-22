@@ -1,6 +1,6 @@
 # Frank Website SEO Checker And Audit
 
-![Version](https://img.shields.io/badge/version-1.2.2-blue.svg)
+![Version](https://img.shields.io/badge/version-1.2.3-blue.svg)
 ![WordPress](https://img.shields.io/badge/WordPress-5.8+-blue.svg)
 ![PHP](https://img.shields.io/badge/PHP-7.4+-blue.svg)
 ![License](https://img.shields.io/badge/license-GPLv2-green.svg)
@@ -124,6 +124,11 @@ Score = 100 - (Errors × 15) - (Warnings × 5) - (Notices × 2)
 *Note: The score is securely clamped between 0 and 100.*
 
 ## 📝 Changelog
+
+### 1.2.3 (2026-12-22)
+- **Plugin Check Fixes**: Limited `readme.txt` tags to 5, shortened Short Description to 136 chars, updated `Tested up to: 7.2`, properly enqueued GA4 (`wp_enqueue_script` + `wp_add_inline_script`), replaced raw `<script>` string construction in `add_module_type_attribute()`, switched to `gmdate()`, prepared `SHOW TABLES LIKE`, removed discouraged `load_plugin_textdomain()`, switched redirects to `wp_safe_redirect()` with `allowed_redirect_hosts`, and added clean PHPCS annotations for direct table reads.
+- **Free vs Pro Comparison Page**: Added `FreeVsPro.jsx` comparison table and **Upgrade to Pro** callout (hidden automatically when Pro is active).
+- **Pro v3.1.0 Documentation**: Documented `llms.txt`, Visual `robots.txt` Editor, IndexNow, One-Click SEO Migrator, and AI Magic Fix in `readme.txt` and `How To Use -> Pro Features`.
 
 ### 1.2.2 (2026-12-21)
 - **Skeleton Shimmer Loaders**: Added wave skeleton shimmer loading states (`PageSkeleton`) across Dashboard, Pro Reports, Audit History, Redirects, 404 Monitor, XML Sitemap, Settings, and Page Detail screens.

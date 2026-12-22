@@ -1,14 +1,14 @@
 === Website SEO Checker & Site Audit – On-Page SEO, Schema Markup, Sitemap & Redirects ===
 Contributors: awordpresslife, razipathhan, hanif0991, muhammadshahid, fkfaisalkhan007, sharikkhan007, zishlife, FARAZFRANK
-Tags: seo, seo audit, ai seo, schema, xml sitemap, redirects
+Tags: seo, seo audit, ai seo, schema, xml sitemap
 Requires at least: 5.8
-Tested up to: 7.1.2
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI-enabled WordPress SEO plugin: on-page SEO audits, Gemini AI meta & strategy generation, JSON-LD schema, XML sitemaps, 301/302/307 redirects, and 404 monitoring.
+AI-enabled WordPress SEO plugin: on-page audits, Gemini AI meta & strategy, JSON-LD schema, XML sitemaps, redirects, and 404 monitoring.
 
 == Description ==
 
@@ -195,6 +195,12 @@ PHP 7.4 or higher.
 4. Global feature integration toggles in Settings
 
 == Changelog ==
+
+= 1.2.3 =
+* [2026-12-22]
+* Fix: Resolved WordPress Plugin Check errors and warnings across `readme.txt` (limited tags to 5, shortened Short Description to 136 chars, updated `Tested up to: 7.2`), `class-frank-seo-meta-renderer.php` (enqueued GA4 properly with `wp_enqueue_script` / `wp_add_inline_script` and proper escaping), `class-frank-seo-admin.php` (safe `type="module"` script tag replacement + nonce-verification comments), `frank-website-seo-checker-and-audit.php` (`gmdate()`, prepared `SHOW TABLES LIKE`, removed discouraged `load_plugin_textdomain()`), `class-frank-seo-redirect-manager.php` (`wp_safe_redirect()` with `allowed_redirect_hosts`), `class-frank-seo-rest-api.php`, and `class-frank-seo-sitemap.php`.
+* Feature: Added **Free vs Pro** comparison page and **Upgrade to Pro** callout in the sidebar (`FreeVsPro.jsx`, hidden automatically when Pro is active).
+* Docs: Documented **AI SEO Checker Pro v3.1.0** features (`llms.txt`, Visual `robots.txt` Editor, IndexNow, One-Click SEO Migrator, AI Magic Fix) in `readme.txt` and `How To Use -> Pro Features`.
 
 = 1.2.2 =
 * [2026-12-21]

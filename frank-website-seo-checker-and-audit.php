@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Frank Website SEO Checker And Audit
  * Description:       A complete on-page SEO audit plugin with a React-powered dashboard. Crawls pages, detects SEO issues, and maintains history.
- * Version:           1.2.2
+ * Version:           1.2.3
  * Author:		  FARAZFRANK
  * Author URI:        https://wpfrank.com/
  * License:           GPL-2.0+
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 /**
  * Currently plugin version.
  */
-define( 'FRANK_SEO_AUDIT_VERSION', '1.2.2' );
+define( 'FRANK_SEO_AUDIT_VERSION', '1.2.3' );
 
 /**
  * Plugin directory path.
@@ -55,14 +55,6 @@ function frank_seo_audit_deactivate()
 
 register_activation_hook(__FILE__, 'frank_seo_audit_activate');
 register_deactivation_hook(__FILE__, 'frank_seo_audit_deactivate');
-
-/**
- * Load translations. The header declared a Text Domain but nothing loaded it.
- */
-add_action( 'init', 'frank_seo_load_textdomain' );
-function frank_seo_load_textdomain() {
-	load_plugin_textdomain( 'frank-website-seo-checker-and-audit', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
-}
 
 /**
  * Tell visitors, in the site's own privacy policy, what the AI features send
@@ -256,7 +248,8 @@ function frank_seo_send_email_report($trigger_type = 'manual')
 	$table_issues = $wpdb->prefix . 'frank_audit_issues';
 
 	// Check if tables exist
-	if ($wpdb->get_var("SHOW TABLES LIKE '$table_pages'") !== $table_pages) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_pages ) ) !== $table_pages ) {
 		return false;
 	}
 
@@ -270,7 +263,7 @@ function frank_seo_send_email_report($trigger_type = 'manual')
 	// phpcs:enable
 
 	// Build the HTML email content
-	$subject = sprintf('[%s] SEO Audit Report - %s', get_bloginfo('name'), date('M d, Y'));
+	$subject = sprintf('[%s] SEO Audit Report - %s', get_bloginfo('name'), gmdate('M d, Y'));
 
 	// Setup headers
 	$headers = array('Content-Type: text/html; charset=UTF-8');

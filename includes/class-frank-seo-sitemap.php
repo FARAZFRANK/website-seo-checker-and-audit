@@ -659,7 +659,7 @@ class Frank_SEO_Sitemap {
 		global $wpdb;
 		$table = $wpdb->prefix . 'frank_seo_redirects';
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$rows = $wpdb->get_col( "SELECT url_from FROM $table" );
 		if ( empty( $rows ) ) {
 			return array();

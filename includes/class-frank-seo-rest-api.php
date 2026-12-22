@@ -397,6 +397,7 @@ class Frank_SEO_REST_API {
 		$edit_url        = get_edit_post_link( (int) $page['page_id'], 'raw' );
 		$page['edit_url'] = $edit_url ? $edit_url : '';
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$page['linking_from_count'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT page_id) FROM $table_links WHERE url = %s AND link_type = 'internal'", $page['url'] ) );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -609,6 +610,7 @@ class Frank_SEO_REST_API {
 		wp_remote_post( $url, array(
 			'timeout'   => 1.5,
 			'blocking'  => false,
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
 			'body'      => array(
 				'token' => $token,
@@ -633,6 +635,7 @@ class Frank_SEO_REST_API {
 			@ignore_user_abort( true );
 		}
 		if ( function_exists( 'set_time_limit' ) ) {
+			// phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
 			@set_time_limit( 120 );
 		}
 
