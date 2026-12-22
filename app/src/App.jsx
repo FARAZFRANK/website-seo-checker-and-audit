@@ -14,6 +14,7 @@ import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
@@ -26,6 +27,7 @@ import Redirects from './pages/Redirects';
 import Logs404 from './pages/Logs404';
 import HowToUse from './pages/HowToUse';
 import ProReports from './pages/ProReports';
+import FreeVsPro from './pages/FreeVsPro';
 
 const REPORT_TABS = new Set(['orphans', 'coverage', 'anchors', 'density', 'depth', 'duplicates']);
 
@@ -89,6 +91,7 @@ const SECTION_TITLES = {
   '/settings': 'Settings',
   '/how-to-use': 'How to use',
   '/pro-reports': 'SEO Reports & AI',
+  '/upgrade': 'Free vs Pro',
 };
 
 function Layout() {
@@ -363,6 +366,23 @@ function Layout() {
                   {proActive && MENU_PRO_TOOLS.map((item) => renderItem(item, true))}
                   <div className="rail-divider" role="separator" />
                   {MENU_BOTTOM.map((item) => renderItem(item, false))}
+                  {!proActive && (
+                    <Link
+                      to="/upgrade"
+                      className={`rail-link rail-link-pro${location.pathname === '/upgrade' ? ' is-active' : ''}`}
+                      aria-current={location.pathname === '/upgrade' ? 'page' : undefined}
+                      title="Free vs Pro"
+                      style={{ marginTop: 6 }}
+                    >
+                      <WorkspacePremiumOutlinedIcon className="rail-icon" fontSize="small" aria-hidden="true" />
+                      {!isCollapsed && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', flex: 1, gap: 6, minWidth: 0 }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Free vs Pro</span>
+                          <span className="rail-item-pro-tag">PRO</span>
+                        </span>
+                      )}
+                    </Link>
+                  )}
                 </>
               );
             })()}
@@ -440,6 +460,7 @@ function Layout() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/how-to-use" element={<HowToUse />} />
             <Route path="/pro-reports" element={<ProReports />} />
+            <Route path="/upgrade" element={<FreeVsPro />} />
           </Routes>
         </div>
       </div>
